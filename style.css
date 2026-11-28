@@ -1,0 +1,295 @@
+/*
+  Open Source Outside: the look.
+
+  Colours come from Purple Mist, the base16 scheme from the homestead
+  (same values as in Stylix), so the website, desk and future tools share
+  one palette. Each slot keeps its base16 job:
+
+    base00 #151222  the map ground          base05 #d4cbea  text
+    base01 #1d182b  the panel               base07 #f1ecfb  headings
+    base02 #2b243f  streets, rules          base0E #b893f3  brand accent
+    base03 #514774  faint lines             base08 #f6728a  a problem
+    base04 #8476ac  muted text
+
+  Tool layers (one colour each):
+    nature #89e18a (base0B)   routes #f5dd86 (base0A)   care #f8955f (base09)
+    ijs    #72d9ef (base0C)   furniture #f38fc8 (base0F)
+
+  Names: "--" variables and "." classes are ours; the rest is standard CSS.
+*/
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --ground: #151222;
+  --panel: #1d182b;
+  --rule: #2b243f;
+  --faint: #514774;
+  --muted: #8476ac;
+  --text: #d4cbea;
+  --bright: #f1ecfb;
+  --accent: #b893f3;
+  --problem: #f6728a;
+
+  --nature: #89e18a;
+  --routes: #f5dd86;
+  --care: #f8955f;
+  --ijs: #72d9ef;
+  --furniture: #f38fc8;
+
+  /* chart steps: the same hues, a little deeper, checked for colour-blind safety on the panel */
+  --chart-fixed: #a07ce8;
+  --chart-waiting: #e47a44;
+
+  /* the city underneath */
+  --street-core: #3a3156;
+  --water: #1f2246;
+  --bank: #2e3566;
+}
+
+/* ---------- Light mode: Purple Mist by day ----------
+   The same scheme turned around: the brightest lilac becomes the paper, the
+   darkest plum becomes the ink, and every accent gets one step deeper so it
+   stays readable on a light ground. It's lilac, not white.
+   It switches on when the visitor's system is light, or with the button
+   (which sets data-theme on <html>). The two blocks below hold the same values. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #ddd4ee; --panel: #f4f0fb; --rule: #c6b9e0; --faint: #9f90c6;
+  --muted: #5f5385; --text: #2b243f; --bright: #151222; --accent: #6c48b5; --problem: #c93a58;
+  --nature: #2f9147; --routes: #9a7800; --care: #c75a1c; --ijs: #13819c; --furniture: #b23b84;
+  --chart-fixed: #7650d0; --chart-waiting: #c9611f;
+  --street-core: #b3a4d6; --water: #b9c0ea; --bank: #9ca6dc;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --ground: #ddd4ee; --panel: #f4f0fb; --rule: #c6b9e0; --faint: #9f90c6;
+    --muted: #5f5385; --text: #2b243f; --bright: #151222; --accent: #6c48b5; --problem: #c93a58;
+    --nature: #2f9147; --routes: #9a7800; --care: #c75a1c; --ijs: #13819c; --furniture: #b23b84;
+    --chart-fixed: #7650d0; --chart-waiting: #c9611f;
+    --street-core: #b3a4d6; --water: #b9c0ea; --bank: #9ca6dc;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  overflow: hidden;
+}
+
+a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+a:hover { color: var(--bright); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* ---------- Map ---------- */
+.map { position: fixed; inset: 0; cursor: grab; touch-action: none; }
+.map.dragging { cursor: grabbing; }
+.map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+
+/* The city underneath: quiet, so the tools stand out. */
+.c-minor { stroke: var(--rule); stroke-width: 1.4; fill: none; stroke-linecap: round; }
+.c-core  { stroke: var(--street-core); stroke-width: 2; fill: none; }
+.c-major { stroke: var(--street-core); stroke-width: 4; fill: none; stroke-linecap: round; }
+.c-water { fill: var(--water); }
+.c-bank  { fill: none; stroke: var(--bank); stroke-width: 2; }
+
+/* Tool layers */
+.w-patch { fill: var(--nature); fill-opacity: 0.18; stroke: var(--nature); stroke-width: 2; }
+.w-link  { stroke: var(--nature); stroke-width: 4; stroke-linecap: round; transition: opacity 0.3s; }
+.w-gap   { stroke: var(--problem); stroke-width: 3; stroke-dasharray: 3 8; stroke-linecap: round; transition: opacity 0.3s; }
+.w-seg   { stroke: var(--routes); stroke-width: 5; stroke-linecap: round; }
+.w-seg.bad { stroke: var(--problem); stroke-dasharray: 2 10; }
+.w-node  { fill: var(--routes); }
+.w-asset { stroke: var(--ground); stroke-width: 2; transition: fill 0.25s; }
+.w-asset.fixed   { fill: var(--chart-fixed); }
+.w-asset.waiting { fill: var(--chart-waiting); }
+.w-bench { fill: none; stroke: var(--furniture); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 7; }
+.w-home  { fill: var(--ijs); fill-opacity: 0.9; }
+.w-share { stroke: var(--ijs); stroke-width: 1.5; transition: opacity 0.3s; }
+
+/* Pins: a dot in the tool's colour and the tool's name. */
+.pin {
+  position: absolute; left: 0; top: 0;
+  display: flex; align-items: center; gap: 0.45rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.25rem;
+  border: 0; background: none;
+  font: inherit; font-weight: 700; font-size: 0.98rem;
+  color: var(--bright); cursor: pointer; pointer-events: auto; white-space: nowrap;
+  will-change: transform;
+}
+.pin-dot { width: 1rem; height: 1rem; border-radius: 50%; border: 3px solid var(--layer, var(--accent)); background: var(--ground); flex: none; }
+.pin-name { background: var(--panel); border: 1px solid var(--rule); padding: 0.05rem 0.5rem; border-radius: 3px; }
+.pin:hover .pin-dot, .pin[aria-current="true"] .pin-dot { background: var(--layer, var(--accent)); }
+.pin[aria-current="true"] .pin-name { border-color: var(--layer, var(--accent)); }
+
+/* Each tool's colour, picked up by pins, marks and charts. */
+[data-layer="brand"]     { --layer: var(--accent); }
+[data-layer="nature"]    { --layer: var(--nature); }
+[data-layer="routes"]    { --layer: var(--routes); }
+[data-layer="care"]      { --layer: var(--care); }
+[data-layer="ijs"]       { --layer: var(--ijs); }
+[data-layer="furniture"] { --layer: var(--furniture); }
+
+/* ---------- Name in the corner ---------- */
+.brand {
+  position: fixed; z-index: 3; top: 1rem; left: 1rem;
+  color: var(--bright); text-decoration: none;
+  font-weight: 900; font-stretch: 125%;
+  font-size: clamp(1.05rem, 0.85rem + 0.8vw, 1.4rem);
+  letter-spacing: -0.01em;
+}
+.brand:hover { color: var(--accent); }
+
+/* The light/dark switch, next to the name. */
+.theme {
+  position: fixed; z-index: 3; top: 3.3rem; left: 1rem;
+  font: inherit; font-size: 0.88rem; font-weight: 650;
+  color: var(--text); background: var(--panel);
+  border: 1px solid var(--faint); border-radius: 999px;
+  padding: 0.2rem 0.75rem; cursor: pointer;
+}
+.theme:hover { border-color: var(--accent); color: var(--bright); }
+
+/* ---------- Panel ---------- */
+.panel {
+  position: fixed; z-index: 3; top: 1rem; right: 1rem; bottom: 4.5rem;
+  width: min(29rem, calc(100% - 2rem));
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 1.75rem 1.75rem 1.5rem;
+}
+.panel[hidden] { display: none; }
+
+.panel h1, .panel h2 {
+  margin: 0; padding-right: 4.5rem;
+  font-weight: 850; font-stretch: 112%;
+  font-size: clamp(1.7rem, 1.4rem + 1vw, 2.2rem);
+  line-height: 1.02; letter-spacing: -0.02em;
+  color: var(--bright); text-wrap: balance;
+}
+.panel p { margin: 0 0 0.8rem; }
+
+/* The mark under each title: the tool's colour, drawn in its status style. */
+.mark { display: block; height: 0; margin: 0.8rem 0 1.1rem; width: 5rem; border-top: 5px solid var(--layer); }
+[data-status="next"] .mark  { border-top-style: dashed; }
+[data-status="later"] .mark { border-top-style: dotted; }
+
+.problem { font-weight: 650; font-size: 1.12rem; line-height: 1.4; color: var(--bright); }
+.line { font-weight: 750; color: var(--accent); }
+.small { font-size: 0.92rem; color: var(--muted); }
+.mail { font-weight: 750; word-break: break-word; }
+
+.legend { border-top: 1px solid var(--rule); padding-top: 0.9rem; margin-top: 1.2rem; }
+.legend-title { font-weight: 700; color: var(--bright); }
+.legend p { margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.7rem; }
+.swatch { width: 2.6rem; border-top: 4px solid var(--accent); flex: none; }
+.s-next { border-top-style: dashed; }
+.s-later { border-top-style: dotted; }
+
+.close {
+  position: absolute; top: 1.4rem; right: 1.4rem;
+  font: inherit; font-size: 0.9rem; font-weight: 650;
+  color: var(--text); background: none;
+  border: 1px solid var(--faint); border-radius: 999px;
+  padding: 0.15rem 0.75rem; cursor: pointer;
+}
+.close:hover { border-color: var(--accent); color: var(--bright); }
+
+/* "Try it" box */
+.try { background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1rem 0.6rem; margin: 1.1rem 0 1.2rem; }
+.try label, .try-label { display: block; font-weight: 700; font-size: 0.95rem; margin-bottom: 0.5rem; color: var(--bright); }
+.try input[type="range"] { width: 100%; accent-color: var(--layer); height: 1.75rem; margin: 0 0 0.3rem; cursor: pointer; }
+.readout { font-size: 0.95rem; }
+.try::after { content: "Example data"; display: block; font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; }
+.choice { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+.choice button {
+  font: inherit; font-size: 0.92rem; font-weight: 650;
+  color: var(--text); background: none;
+  border: 1px solid var(--faint); border-radius: 999px;
+  padding: 0.3rem 0.85rem; cursor: pointer;
+}
+.choice button[aria-pressed="true"] { background: var(--layer); border-color: var(--layer); color: var(--ground); }
+
+/* ---------- Charts (drawn by script.js) ---------- */
+.chart { position: relative; margin-top: 0.4rem; }
+.chart svg, .roadmap-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ch-axis { stroke: var(--faint); stroke-width: 1; }
+.ch-grid { stroke: var(--rule); stroke-width: 1; }
+.ch-text { fill: var(--muted); font: 500 12px "Archivo", sans-serif; }
+.ch-strong { fill: var(--text); font: 650 12px "Archivo", sans-serif; }
+.ch-line { fill: none; stroke: var(--layer); stroke-width: 2; stroke-linejoin: round; }
+.ch-dot { fill: var(--layer); stroke: var(--ground); stroke-width: 2; }
+.ch-bar { fill: var(--layer); }
+.ch-bar.fixed { fill: var(--chart-fixed); }
+.ch-bar.waiting { fill: var(--chart-waiting); }
+.ch-hit { fill: transparent; cursor: default; }
+.ch-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; }
+.ch-key { display: flex; gap: 1rem; font-size: 0.85rem; color: var(--text); margin-top: 0.3rem; }
+.ch-key span::before { content: ""; display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin-right: 0.35rem; vertical-align: -0.05em; background: var(--k); }
+.stat { display: flex; align-items: baseline; gap: 0.6rem; margin: 0.2rem 0 0.2rem; }
+.stat b { font-size: 2.4rem; font-weight: 850; font-stretch: 112%; line-height: 1; color: var(--bright); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 0.95rem; }
+
+.tooltip {
+  position: fixed; z-index: 6; left: 0; top: 0; pointer-events: none;
+  background: var(--bright); color: var(--ground);
+  font-size: 0.85rem; font-weight: 600; line-height: 1.35;
+  padding: 0.35rem 0.6rem; border-radius: 4px;
+  opacity: 0; transition: opacity 0.12s; max-width: 16rem;
+}
+.tooltip.on { opacity: 1; }
+
+/* Now / Next / Later for one tool */
+.road { margin: 0; border-top: 1px solid var(--rule); }
+.road div { display: grid; grid-template-columns: 4rem 1fr; gap: 0.75rem; padding: 0.55rem 0; border-bottom: 1px solid var(--rule); }
+.road dt { font-weight: 750; color: var(--bright); }
+.road dd { margin: 0; font-size: 0.98rem; }
+
+/* Nearby links */
+.nearby { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; margin-top: 1.2rem; padding-top: 0.9rem; border-top: 1px solid var(--faint); font-size: 0.95rem; }
+.nearby-label { color: var(--muted); }
+.nearby button { font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 0.2rem 0; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
+.nearby button:hover { color: var(--bright); }
+
+/* ---------- Index of places ---------- */
+.index { position: fixed; z-index: 3; left: 1rem; right: 1rem; bottom: 1rem; display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; pointer-events: none; }
+.index button {
+  pointer-events: auto; flex: none;
+  font: inherit; font-size: 0.95rem; font-weight: 650;
+  color: var(--text); background: var(--panel);
+  border: 1px solid var(--faint); border-radius: 999px;
+  padding: 0.3rem 0.85rem 0.3rem 0.6rem; cursor: pointer;
+}
+.index button::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--layer); margin-right: 0.45rem; vertical-align: 0.05em; }
+.index button:hover, .index button[aria-current="true"] { border-color: var(--layer); color: var(--bright); }
+
+.hint { position: fixed; z-index: 2; left: 1rem; bottom: 4.4rem; margin: 0; color: var(--muted); font-size: 0.92rem; font-weight: 600; transition: opacity 0.4s; }
+.hint.gone { opacity: 0; }
+
+@media (max-width: 40rem) {
+  .panel { top: auto; left: 0.6rem; right: 0.6rem; bottom: 3.9rem; width: auto; max-height: 60%; padding: 1.3rem 1.15rem 1rem; }
+  .index { left: 0.6rem; right: 0; bottom: 0.7rem; }
+  .hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint, .w-link, .w-gap, .w-share, .w-asset, .tooltip { transition: none; }
+}
