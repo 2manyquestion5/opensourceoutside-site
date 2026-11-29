@@ -1,194 +1,193 @@
 <!DOCTYPE html>
 <!--
-  Open Source Outside
+  Open Source Outside: version 2 of the city. See PLAN.md for the decisions.
 
-  The site is one map with no edges: go far enough in any direction and you
-  come back round. Under everything runs a city: districts with their own
-  street patterns, an old centre and a river. Every marked place is one of
-  our tools. Opening a place shows the problem it solves, lets you try it
-  (the map and a chart change with you), and says honestly how far along
-  it is.
-
-  The brand, in three rules (used everywhere, also in future tools):
-  1. One shared base: Purple Mist colours (dark and light), Archivo type, one map style.
-  2. Each tool is a layer with its own colour (data-layer below).
-  3. Line style is status: solid = works now, dashed = next, dotted = later
-     (data-status below). The line under each tool's name shows it.
+  One endless city that grows from what people record. A loop road connects
+  five districts, one for each step our tools take together: Notice, Share,
+  Understand, Plan, Fix. People wander the city: one notices something, the
+  report travels the loop, someone plans it, a crew walks out and fixes it.
+  Your city is remembered in your browser and keeps growing.
 
   Files:
-  - index.html (this file): all the words, one <article> per place.
-  - style.css: the look.
-  - script.js: draws the city and tools, moving around, the try-it controls and charts.
+  - index.html (this file): structure and all fixed text, one <article> per card.
+  - style.css: the look (Purple Mist, dark and light).
+  - script.js: the city, the movement, and everything you can do.
 
   Names: tags and attributes (<article>, <button>, hidden, aria-*) are
-  standard HTML. Every class/id value and every data-* attribute is a name
-  we chose. data-x / data-y: where a place sits on the map (2000 wide,
-  1450 tall). data-nearby: the places it links to.
+  standard HTML. Every class/id value and data-* attribute is a name we chose.
 -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Open Source Outside</title>
-  <meta name="description" content="Open tools for public space: nature networks, routes for everyone, maintenance planning and self-hosted data. Try them on the map.">
+  <meta name="description" content="Places get better when people get involved. Open tools, events and skills to shape the spaces we share.">
   <meta name="theme-color" content="#151222" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#ddd4ee" media="(prefers-color-scheme: light)">
   <link rel="stylesheet" href="style.css">
-  <noscript><style>.map, .index, .hint { display: none !important; } .panel { position: static !important; width: auto !important; max-width: 42rem; margin: 6rem auto 2rem; max-height: none !important; } .place { display: block !important; margin-bottom: 3rem; } .try { display: none; }</style></noscript>
 </head>
 <body>
 
-  <a class="brand" href="#start">Open Source Outside</a>
-  <!-- Light/dark switch. script.js sets its text and remembers the choice. -->
-  <button class="theme" type="button" aria-pressed="false">Light mode</button>
-
-  <div class="map" tabindex="0" aria-label="Map of our tools. Drag, scroll or use the arrow keys to move around.">
+  <!-- ===== The city ===== -->
+  <main class="map" tabindex="0" aria-label="The city. Drag to move, scroll to zoom, click a district to open it, click anywhere else to add a report.">
     <svg class="map-svg" aria-hidden="true"></svg>
-    <div class="pins"></div>
-  </div>
+  </main>
 
-  <p class="hint">Drag to look around</p>
+  <!-- ===== Always visible: who we are and what to do first ===== -->
+  <header class="hello">
+    <p class="brand">Open Source Outside</p>
+    <p class="sentence">Places get better when people get involved. So everything here is open: the tools, the events and the skills to shape the spaces we share.</p>
+    <div class="hello-actions">
+      <button class="btn btn-main follow" type="button">Follow a report</button>
+      <p class="impact" hidden></p>
+    </div>
+    <p class="citystats"><span class="stats-text"></span> <button class="linkish fresh" type="button">Start fresh</button></p>
+  </header>
 
-  <aside class="panel" aria-live="polite">
+  <button class="theme" type="button" aria-label="Switch between dark and light"></button>
+
+  <!-- ===== Live feed: what's happening in the city right now ===== -->
+  <div class="feed" aria-live="polite" aria-label="What's happening in the city"></div>
+
+  <!-- ===== Every place, to jump straight there ===== -->
+  <nav class="places" aria-label="Places in the city"></nav>
+
+  <!-- ===== The cards. One per place; script.js opens the right one. =====
+       data-x / data-y: where the place is in the city (2400 by 1600).
+       data-layer: its colour. data-status: now, next or later (solid,
+       dashed or dotted line under the title). -->
+  <aside class="card" aria-live="polite" hidden>
     <button class="close" type="button">Close</button>
 
-    <!-- ===== Start ===== -->
-    <article class="place" id="start" data-x="900" data-y="650" data-title="Start here" data-layer="brand" data-status="now" data-nearby="nature routes roadmap" hidden>
-      <h1>Open tools for public space</h1>
-      <span class="mark" aria-hidden="true"></span>
-      <p>We build open-source tools for the places everyone shares, and help cities put them to work.</p>
-      <p>This map is the tour. Every marked place is one of our tools. Open one, try it, and watch the map and the numbers change.</p>
-      <p class="line">The city isn't static. Neither are the solutions.</p>
-      <div class="legend">
-        <p class="legend-title">How to read our lines</p>
-        <p><span class="swatch s-now"></span>Solid: works now</p>
-        <p><span class="swatch s-next"></span>Dashed: coming next</p>
-        <p><span class="swatch s-later"></span>Dotted: later</p>
+    <article class="place" id="notice" data-title="Notice" data-layer="brand" data-status="next" hidden>
+      <p class="kicker">Step 1 of the loop: community reports</p>
+      <h2>Notice</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Everything starts with someone noticing something. A broken lamp, a dangerous crossing, birds nesting in a hedge.</p>
+      <p>Click anywhere in the city to add your own report, then watch it travel the loop road.</p>
+      <div class="try">
+        <p class="try-title">Where every report is right now</p>
+        <div class="chart" data-chart="stream"></div>
+        <p class="example">Live, from this city's records. Example data.</p>
       </div>
+      <p class="flow">Next on the loop: <b>Share</b>.</p>
     </article>
 
-    <!-- ===== Nature network ===== -->
-    <article class="place" id="nature" data-x="300" data-y="300" data-title="Nature network" data-layer="nature" data-status="now" data-nearby="care routes" hidden>
-      <h2>Nature network</h2>
-      <span class="mark" aria-hidden="true"></span>
-      <p class="problem">Green spaces only work for wildlife if animals can get from one to the next.</p>
-      <p>This tool collects nature data from open sources by itself, maps the green network, and shows where the links between green spaces are strong, weak or missing.</p>
-      <div class="try">
-        <label for="range">How far your species will travel between green spaces</label>
-        <input id="range" type="range" min="100" max="260" step="10" value="150">
-        <p class="readout" data-out="nature"></p>
-        <div class="chart" data-chart="nature"></div>
-      </div>
-      <dl class="road">
-        <div><dt>Now</dt><dd>Collects data from open sources automatically and shows each step of the analysis.</dd></div>
-        <div><dt>Next</dt><dd>Choose what matters most, a QGIS plugin, and an install anyone can do.</dd></div>
-        <div><dt>Later</dt><dd>Track how healthy the network is over the years.</dd></div>
-      </dl>
+    <article class="place" id="share" data-title="Share" data-layer="ijs" data-status="next" hidden>
+      <p class="kicker">Step 2 of the loop: ijs</p>
+      <h2>Share</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Reports are kept on the neighbourhood's own server, not on someone else's platform. The people who live there decide who sees what.</p>
+      <p>ijs is a small server for a home, a street, a club or a library.</p>
+      <p class="flow">Next on the loop: <b>Understand</b>.</p>
     </article>
 
-    <!-- ===== Routes ===== -->
-    <article class="place" id="routes" data-x="1350" data-y="230" data-title="Routes" data-layer="routes" data-status="next" data-nearby="nature ijs" hidden>
-      <h2>Routes</h2>
-      <span class="mark" aria-hidden="true"></span>
-      <p class="problem">A street that's fine to walk can be a dead end in a wheelchair or on a skateboard.</p>
-      <p>Routes maps the things normal maps skip: curbs, steps, rough paving, quiet streets. Then it finds the way that works for how you move.</p>
+    <article class="place" id="understand" data-title="Understand" data-layer="nature" data-status="now" hidden>
+      <p class="kicker">Step 3 of the loop: Routes and the Nature network</p>
+      <h2>Understand</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Reports become data. A street that's fine to walk can be a dead end in a wheelchair, and a green space only works for wildlife if animals can reach the next one.</p>
       <div class="try">
-        <p class="try-label" id="mode-label">Show the streets for</p>
+        <p class="try-title" id="mode-label">Try it: show this district's streets for</p>
         <div class="choice" role="group" aria-labelledby="mode-label">
           <button type="button" data-mode="walk" aria-pressed="true">Walking</button>
           <button type="button" data-mode="wheel" aria-pressed="false">Wheelchair</button>
           <button type="button" data-mode="skate" aria-pressed="false">Skateboard</button>
         </div>
-        <p class="readout" data-out="routes"></p>
         <div class="chart" data-chart="routes"></div>
+        <p class="readout" data-out="routes"></p>
+        <p class="example">Example data</p>
       </div>
-      <dl class="road">
-        <div><dt>Now</dt><dd>An early prototype.</dd></div>
-        <div><dt>Next</dt><dd>Street data for surfaces, curbs and steps.</dd></div>
-        <div><dt>Later</dt><dd>A navigation app anyone can use.</dd></div>
-      </dl>
+      <p class="flow">Next on the loop: <b>Plan</b>.</p>
     </article>
 
-    <!-- ===== Maintenance ===== -->
-    <article class="place" id="care" data-x="400" data-y="960" data-title="Maintenance planning" data-layer="care" data-status="later" data-nearby="furniture nature" hidden>
-      <h2>Maintenance planning</h2>
-      <span class="mark" aria-hidden="true"></span>
-      <p class="problem">There's never enough budget to fix everything, so what goes first?</p>
-      <p>Put condition and use side by side, and the order becomes clear: the most-used things in the worst state get fixed first. Places get better through steady care, not one big redesign.</p>
+    <article class="place" id="plan" data-title="Plan" data-layer="care" data-status="later" hidden>
+      <p class="kicker">Step 4 of the loop: Maintenance planning</p>
+      <h2>Plan</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">There's never budget for everything at once. The most dangerous and most used things go first.</p>
+      <p>And when the same spot keeps breaking, the answer isn't another repair. If something needs that much maintenance, it was badly designed, so it gets redesigned.</p>
       <div class="try">
-        <label for="budget">Budget: how many repairs this year</label>
-        <input id="budget" type="range" min="0" max="12" step="1" value="4">
-        <p class="readout" data-out="care"></p>
-        <div class="chart" data-chart="care"></div>
+        <p class="try-title">Waiting to be planned, most urgent first</p>
+        <div data-out="queue"></div>
       </div>
-      <dl class="road">
-        <div><dt>Now</dt><dd>The method, worked out on paper.</dd></div>
-        <div><dt>Next</dt><dd>A shared way to record inspections.</dd></div>
-        <div><dt>Later</dt><dd>A planning tool for maintenance budgets.</dd></div>
-      </dl>
+      <p class="flow">Next on the loop: <b>Fix</b>.</p>
     </article>
 
-    <!-- ===== ijs ===== -->
-    <article class="place" id="ijs" data-x="1580" data-y="1050" data-title="ijs" data-layer="ijs" data-status="next" data-nearby="routes work" hidden>
-      <h2>ijs</h2>
-      <span class="mark" aria-hidden="true"></span>
-      <p class="problem">Most of what we know about our streets sits on someone else's servers.</p>
-      <p>ijs is a small server for a home, a street, a club or a library. Photos, notes and maps stay with you, and you decide what to share and with whom.</p>
+    <article class="place" id="fix" data-title="Fix" data-layer="furniture" data-status="later" hidden>
+      <p class="kicker">Step 5 of the loop: repairs and open street furniture</p>
+      <h2>Fix</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Repairs, ramps, planting, and benches, bins and lamps with open plans that any local workshop can build and fix.</p>
+      <p>Every fix changes the city, and the place gets noticed again. The loop never ends, because the city never stops changing.</p>
       <div class="try">
-        <p class="try-label" id="share-label">Share what you know with</p>
-        <div class="choice" role="group" aria-labelledby="share-label">
-          <button type="button" data-share="0" aria-pressed="false">Nobody</button>
-          <button type="button" data-share="1" aria-pressed="true">My street</button>
-          <button type="button" data-share="2" aria-pressed="false">The neighbourhood</button>
-        </div>
-        <p class="readout" data-out="ijs"></p>
-        <div class="chart" data-chart="ijs"></div>
+        <p class="try-title">Fixed lately</p>
+        <div data-out="fixed"></div>
       </div>
-      <dl class="road">
-        <div><dt>Now</dt><dd>Building the base system.</dd></div>
-        <div><dt>Next</dt><dd>Photos, notes and maps for one home.</dd></div>
-        <div><dt>Later</dt><dd>Streets, clubs, libraries and research groups.</dd></div>
-      </dl>
+      <p class="flow">Next on the loop: back to <b>Notice</b>.</p>
     </article>
 
-    <!-- ===== Street furniture ===== -->
-    <article class="place" id="furniture" data-x="760" data-y="990" data-title="Street furniture" data-layer="furniture" data-status="later" data-nearby="care work" hidden>
-      <h2>Street furniture</h2>
-      <span class="mark" aria-hidden="true"></span>
-      <p class="problem">A bench that can't be repaired locally gets replaced, or left broken.</p>
-      <p>Benches, bins and lamps with open plans, designed around how they'll be maintained. Any local workshop can build them, fix them, or change them to fit.</p>
-      <dl class="road">
-        <div><dt>Now</dt><dd>Planned.</dd></div>
-        <div><dt>Later</dt><dd>The first open designs.</dd></div>
-      </dl>
+    <article class="place" id="square" data-title="The square" data-layer="brand" data-status="later" hidden>
+      <p class="kicker">Events</p>
+      <h2>The square</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Places get looked after best when people do it together.</p>
+      <div class="event">
+        <p class="event-tag">Example event</p>
+        <p class="event-title">Leaf clean-up, and learn to clear a drain</p>
+        <p>Rake, bag and clear the drains before the winter rain, and learn how to keep them clear yourself.</p>
+      </div>
+      <p>Clean-ups, planning walks and learn-to-fix workshops are coming. Want one in your neighbourhood? <a class="mail" href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a></p>
     </article>
 
-    <!-- ===== Working with us ===== -->
-    <article class="place" id="work" data-x="1200" data-y="670" data-title="Work with us" data-layer="brand" data-status="now" data-nearby="roadmap start" hidden>
-      <h2>Work with us</h2>
-      <span class="mark" aria-hidden="true"></span>
-      <p>We help cities, regions and organisations use these tools on their own places: setting them up, running the analysis, and turning it into decisions that hold up.</p>
-      <p>Everything we build is open source. You can keep using it, change it and host it yourself, with or without us.</p>
-      <!-- Replace YOUR-NAME with your real address (twice: link and text). -->
-      <p><a class="mail" href="mailto:email@opensourceoutside.org">email@opensourceoutside.org</a></p>
+    <article class="place" id="townhall" data-title="Town hall" data-layer="brand" data-status="now" hidden>
+      <p class="kicker">Councils and companies</p>
+      <h2>Work with us</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">We help councils, organisations and neighbourhoods put these tools to work on their own places, and turn what people notice into decisions that hold up.</p>
+      <p>Everything is open source. You can keep using it, change it and host it yourself, with or without us.</p>
+      <p><a class="mail" href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a></p>
       <p class="small">This site is open source too. <a href="https://github.com/2manyquestion5/opensourceoutside-site">Here's the code</a>.</p>
     </article>
 
-    <!-- ===== Roadmap ===== -->
-    <article class="place" id="roadmap" data-x="620" data-y="700" data-title="Roadmap" data-layer="brand" data-status="now" data-nearby="start work" hidden>
-      <h2>Roadmap</h2>
-      <span class="mark" aria-hidden="true"></span>
-      <p>Where every tool stands, honestly. Solid is working now, dashed is next, dotted is later. No dates, because they move.</p>
-      <!-- script.js draws one lane per tool from the Now/Next/Later of each tool's own card. -->
-      <div class="roadmap-chart" data-chart="roadmap"></div>
+    <article class="place" id="planned" data-title="What's planned" data-layer="brand" data-status="next" hidden>
+      <p class="kicker">The roadmap</p>
+      <h2>What's planned</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">The city grows in two ways: from what people record, and from what we build. The plots at the edge of each district are our roadmap.</p>
+      <p>Solid plots are built, dashed are being built, dotted are planned. They're lit up on the map while this card is open. No dates, because they move.</p>
+      <div class="roadmap-list"></div>
+      <form class="idea-form">
+        <label for="idea-text"><b>Add an idea</b>: it becomes a dotted plot by the square</label>
+        <div class="idea-row">
+          <input id="idea-text" type="text" maxlength="60" placeholder="A map of quiet places to sit" autocomplete="off">
+          <button class="btn btn-main" type="submit">Add</button>
+        </div>
+      </form>
+      <div class="ideas-out"></div>
     </article>
 
-    <nav class="nearby" aria-label="Nearby places"></nav>
-    <div class="tooltip" role="status"></div>
+    <!-- Filled by script.js while you follow a report. -->
+    <article class="place" id="following" data-title="Following a report" data-layer="brand" data-status="now" hidden>
+      <p class="kicker">Following a report</p>
+      <h2 class="follow-title"></h2><span class="mark" aria-hidden="true"></span>
+      <ol class="follow-steps"></ol>
+      <p class="example">Example people and reports.</p>
+      <button class="btn stop-follow" type="button">Stop following</button>
+    </article>
   </aside>
 
-  <nav class="index" aria-label="All places"></nav>
+  <!-- ===== Adding a report ===== -->
+  <form class="report-form" hidden>
+    <p class="form-title">What did you notice here?</p>
+    <div class="choice" role="group" aria-label="Kind of report">
+      <button type="button" data-kind="unsafe" aria-pressed="true">Unsafe</button>
+      <button type="button" data-kind="broken" aria-pressed="false">Broken</button>
+      <button type="button" data-kind="nature" aria-pressed="false">Nature</button>
+    </div>
+    <label class="sr" for="report-text">Describe it in a few words</label>
+    <input id="report-text" type="text" maxlength="80" placeholder="Curb too high to cross with a pram" autocomplete="off">
+    <div class="form-actions">
+      <button class="btn btn-main" type="submit">Add report</button>
+      <button class="btn cancel" type="button">Cancel</button>
+    </div>
+    <p class="small">In this prototype your report stays in your browser.</p>
+  </form>
 
+  <div class="tooltip" role="status"></div>
+  <noscript><p class="noscript">This site is a city you explore, so it needs JavaScript. You can reach us at hello@opensourceoutside.org.</p></noscript>
   <script src="script.js"></script>
 </body>
 </html>
