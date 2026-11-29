@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Source Outside</title>
-<meta name="description" content="Open tools, events and skills to shape the spaces we share. See what's built, what's next, and where you can join in.">
+<meta name="description" content="Open tools, events and skills to make public space healthier, more comfortable and more ours. See what's built, what's next, and where you can join in.">
 <link rel="alternate" hreflang="en" href="https://opensourceoutside.org/">
 <link rel="alternate" hreflang="nl" href="https://opensourceoutside.org/nl/">
 <link rel="alternate" hreflang="x-default" href="https://opensourceoutside.org/">
@@ -23,11 +23,11 @@
     </a>
     <nav aria-label="Main">
       <a href="#projects">Projects</a>
-      <a href="#built-on">Built on</a>
+      <a href="#ai">How we work</a>
       <a href="#help">Join in</a>
-      <a class="lang" href="nl/" hreflang="nl" lang="nl">NL</a>
     </nav>
-    <button class="toggle" id="theme" aria-label="Switch light or dark theme"><span></span></button>
+    <a class="globe" href="nl/" hreflang="nl" aria-label="Nederlands"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.8 3 2.8 16 0 19M12 2.5c-2.8 3-2.8 16 0 19"/></svg></a>
+    <button class="toggle" id="theme" aria-label="Light or dark"><span></span></button>
   </div>
 </div>
 
@@ -36,7 +36,7 @@
   <div class="wrap">
     <div>
       <h1>Places get better when people get involved.</h1>
-      <p class="lede">So everything here is open: the tools, the events and the skills to shape the spaces we share.</p>
+      <p class="lede">So everything here is open: the tools, the events and the skills to shape the spaces we share. Healthier nature, streets that work for everyone, neighbourhoods that fix things together, and tools you actually own.</p>
       <div class="cta">
         <a class="btn solid" href="#projects">See what's moving</a>
         <a class="btn" href="#help">Join in</a>
@@ -47,8 +47,8 @@
       <dl>
         <dt>Started</dt><dd>November 2026</dd>
         <dt>Building</dt><dd>One person so far. More hands welcome</dd>
-        <dt>Working</dt><dd>A nature data harvester, plus routing and private data-sharing prototypes</dd>
-        <dt>Built on</dt><dd>OpenStreetMap, QGIS and other open projects</dd>
+        <dt>Working</dt><dd>A nature data collector, route and privacy prototypes, and our own walled-off AI workshop</dd>
+        <dt>Built with</dt><dd>OpenStreetMap, QGIS and other open communities</dd>
         <dt>Funding</dt><dd>None yet</dd>
       </dl>
     </aside>
@@ -69,64 +69,76 @@
 
 <section class="band" id="projects">
   <div class="wrap">
-    <h2>Every project, every step</h2>
-    <p class="sub">Each project is its own line. Filled stops are done, the glowing stop is what's happening now, and open stops come next. Check back: they move every week or two.</p>
+    <h2>Four goals, one roadmap</h2>
+    <p class="sub">Each goal has its own line. Filled stops are done, the glowing stop is happening now, open stops come next and dashed ones are still sketches. Check back: they move every week or two.</p>
 
     <div class="tracks">
       <article class="track nature">
-        <h3 class="t-name">Nature network toolkit<small>For mapping ecological structures (a GES, in Dutch planning)</small></h3>
-        <p class="t-desc">Maps where species live and move, finds the bottlenecks, and says plainly where the data is too thin to judge. For a municipality, a province, a single park or your own research.</p>
+        <p class="t-proj">Nature network toolkit</p>
+        <h3>Healthier nature</h3>
+        <p class="t-desc">See where nature in your area is thriving, where it's under pressure, and where nobody really knows. For a town, a province, one park or your own research.</p>
+        <div class="why"><strong>Why we build this</strong>Parks, verges and waterways are public space too, and they make a place healthy and good to live in. Decisions about them are often made on patchy data nobody can check. Open tools let residents, researchers and councils look at the same evidence, and see where it's missing.</div>
         <p class="t-count">2 done · now: QGIS plugin</p>
         <ol class="stations">
-          <li class="done"><b>Open data harvester</b><span>Collects open nature data and checks sources for updates</span></li>
+          <li class="done"><b>Open data collector</b><span>Gathers open nature data and checks sources for updates</span></li>
           <li class="done"><b>Runs on Linux, Windows and Mac</b><span>Installed and tested on every kind of computer</span></li>
-          <li class="now"><b>QGIS plugin<em>Now</em></b><span>Everything inside the GIS tool researchers already use</span></li>
+          <li class="now"><b>QGIS plugin<em>Now</em></b><span>Everything inside the free map software researchers already use</span></li>
           <li><b>One-step install</b><span>It works everywhere; now it should be easy too</span></li>
           <li><b>Every analysis step visible</b><span>No black box: see and change what each step does</span></li>
           <li><b>First real-world test: Assen</b><span>January 2027</span></li>
           <li><b>Any area, set up by name</b><span>A town, a province or your own boundary</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interested: Nature network toolkit">I'm interested</a><a data-mail="I'd help: Nature network toolkit">I'd help</a></div>
+        <div class="interest"><a data-mail="Interested: Healthier nature">I'm interested</a><a data-mail="I'd help: Healthier nature">I'd help</a></div>
       </article>
 
       <article class="track route">
-        <h3 class="t-name">Route map<small>Started with skating, made for anyone who moves</small></h3>
-        <p class="t-desc">Finds the paths that suit how you move: the smooth long way or the quick way. Works from downloaded maps, so you're never tracked, and you choose what you share.</p>
+        <p class="t-proj">Route map</p>
+        <h3>Streets that work for how you move</h3>
+        <p class="t-desc">Find the smooth, quiet or shaded way to where you're going, whether you skate, walk, cycle or push a pram. You're never tracked, and you choose what you share.</p>
+        <div class="why"><strong>Why we build this</strong>Streets belong to everyone, but they're mostly designed around the quickest car trip. Knowing the comfortable routes makes getting around more enjoyable, and what people share shows exactly where streets need fixing, without anyone giving up their privacy.</div>
         <p class="t-count">2 done · now: Groningen surface map</p>
         <ol class="stations">
-          <li class="done"><b>Preference-based routing</b><span>Prototype that picks routes by how you like to travel</span></li>
-          <li class="done"><b>Privacy-first data sharing</b><span>Prototype: improve the map privately, share only what you choose</span></li>
+          <li class="done"><b>Routes by preference</b><span>Prototype that picks routes by how you like to travel</span></li>
+          <li class="done"><b>Privacy-first sharing</b><span>Prototype: improve the map privately, share only what you choose</span></li>
           <li class="now"><b>Street surfaces of Groningen<em>Now</em></b><span>Built on OpenStreetMap, code public</span></li>
           <li><b>First test walk in Groningen</b><span>December 2026</span></li>
-          <li><b>Prototypes joined into one app</b><span>Routing and sharing working together</span></li>
-          <li><b>Surfaces from photos</b><span>Predicting rough and smooth paths where maps say nothing</span></li>
+          <li><b>Prototypes joined into one app</b><span>Routes and sharing working together</span></li>
+          <li class="sketch"><b>Open street furniture</b><span>Benches and bins anyone can order, build or adapt</span></li>
+          <li class="sketch"><b>Open street masterplans</b><span>How streets and sidewalks should be built, written down openly</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interested: Route map">I'm interested</a><a data-mail="I'd help: Route map">I'd help</a></div>
+        <div class="interest"><a data-mail="Interested: Streets that work for how you move">I'm interested</a><a data-mail="I'd help: Streets that work for how you move">I'd help</a></div>
       </article>
 
       <article class="track days">
-        <h3 class="t-name">Community days<small>Walks, clean-ups and hands-on skills</small></h3>
+        <p class="t-proj">Community days</p>
+        <h3>Neighbourhoods that fix things together</h3>
         <p class="t-desc">Getting outside together: recording what a neighbourhood needs, cleaning it up, and learning the skills to fix things yourself.</p>
+        <div class="why"><strong>Why we build this</strong>A place feels like yours when you can change it. Waiting months for a broken path to be fixed wears people down. Fixing things together builds skills, pride and dignity, and gives councils far better information about what needs doing.</div>
         <p class="t-count">First walk: December</p>
         <ol class="stations">
           <li><b>First walk with friends, Groningen</b><span>December 2026: recording surfaces and spots</span></li>
           <li><b>First open community day</b><span>Anyone can come along</span></li>
           <li><b>Repair workshops</b><span>Fixing paths, pouring a footing, clearing leaf litter</span></li>
+          <li class="sketch"><b>Open sewing patterns and remade clothes</b><span>Free patterns, plus made pieces as merch that funds the rest</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interested: Community days">I'm interested</a><a data-mail="I'd host: Community days">I'd host one</a></div>
+        <div class="interest"><a data-mail="Interested: Neighbourhoods that fix things together">I'm interested</a><a data-mail="I'd host: Community day">I'd host one</a></div>
       </article>
 
-      <article class="track ideas">
-        <h3 class="t-name">Designs and merch<small>Sketched. Tell us which should start first</small></h3>
-        <p class="t-desc">Open designs anyone can make or adapt. Some will be sold as made pieces, so the merch helps pay for everything else.</p>
-        <p class="t-count">Sketched, not started</p>
+      <article class="track tools">
+        <p class="t-proj">ijs</p>
+        <h3>Own your tools and your data</h3>
+        <p class="t-desc">A way for people, schools, libraries and communities to run their own computers and servers, built from simple building blocks, without handing everything to a big tech company.</p>
+        <div class="why"><strong>Why we build this</strong>More and more of public life runs on systems owned by a few companies that earn from your data. A library, a school or a neighbourhood should be able to keep its own data and set its own rules. That's privacy and dignity, online.</div>
+        <p class="t-count">3 done · now: planning the archive</p>
         <ol class="stations">
-          <li><b>Open sewing patterns and remade clothing</b><span>Free patterns, plus made pieces as merch</span></li>
-          <li><b>Open street furniture</b><span>Benches and bins anyone can order, build or adapt</span></li>
-          <li><b>Open city masterplans</b><span>How streets and sidewalks get built, written down openly</span></li>
-          <li><b>Community servers</b><span>So people and communities own their own data</span></li>
+          <li class="done"><b>A system built from reusable blocks</b><span>Pick the pieces you need; share them with others</span></li>
+          <li class="done"><b>Walled-off spaces for AI</b><span>Agents work in sealed rooms; every wall test passed</span></li>
+          <li class="done"><b>desk, our workspace, in daily use</b><span>Where every AI request and result is managed and recorded</span></li>
+          <li class="now"><b>One archive for all our data<em>Now</em></b><span>Find anything, kept on our own machines</span></li>
+          <li><b>Community servers</b><span>For schools, libraries and neighbourhoods</span></li>
+          <li><b>Install it yourself</b><span>A setup anyone can follow</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interested: Designs and merch">I'd want this</a><a data-mail="I'd help: Designs and merch">I'd help</a></div>
+        <div class="interest"><a data-mail="Interested: Own your tools and your data">I'm interested</a><a data-mail="I'd help: Own your tools and your data">I'd help</a></div>
       </article>
     </div>
 
@@ -134,24 +146,40 @@
       <b>The organisation</b>
       <span class="d">Domains and email</span>
       <span class="d">Site in English and Dutch</span>
-      <span class="n">Funding page per project</span>
+      <span class="n">Funding page per goal</span>
       <span class="n">Monthly updates and money report</span>
     </div>
   </div>
 </section>
 
-<section class="band built" id="built-on">
+<section class="band ai built" id="ai">
   <div class="wrap">
-    <h2>Built on open projects</h2>
+    <div>
+      <h2>We use AI. Here's how.</h2>
+      <p class="sub">We think AI can be used well, so we'd rather be open about it than hide it. A lot of the code here is written with AI agents, and that's what lets a team this small build this much.</p>
+      <p class="sub">We built our own workspace for it, desk, and it's part of ijs. Like everything else, it will be open, so others can work with AI safely too.</p>
+    </div>
+    <div class="ai-points">
+      <div><b>Walled off</b><span>AI agents work in sealed spaces on our own computer and only see the files we hand them.</span></div>
+      <div><b>A person checks</b><span>Nothing goes out until it has been tested and reviewed by a human.</span></div>
+      <div><b>People decide</b><span>AI helps build tools. It never decides anything about your street, park or data.</span></div>
+      <div><b>On the record</b><span>Every request, every file the AI saw and every file it made is logged.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="built-on">
+  <div class="wrap">
+    <h2>Built with open communities</h2>
     <p class="sub">None of this starts from scratch. These projects do the heavy lifting, and we want to give back to them, not just take.</p>
-    <div class="logos">
-      <a href="https://www.openstreetmap.org"><b>OpenStreetMap</b><span>The free map of the world, made by volunteers. The base of the route map.</span></a>
-      <a href="https://qgis.org"><b>QGIS</b><span>Free GIS software. The nature toolkit is moving into it as a plugin.</span></a>
-      <a href="https://postgis.net"><b>PostGIS</b><span>The spatial database behind our own data work.</span></a>
-      <a href="https://www.geopackage.org"><b>GeoPackage</b><span>An open file format, so anyone can take the data with them.</span></a>
-      <a href="https://www.gbif.org"><b>GBIF</b><span>Open records of where species have been seen, worldwide.</span></a>
-      <a href="https://www.python.org"><b>Python</b><span>The language all the analysis is written in.</span></a>
-      <a href="https://nixos.org"><b>NixOS</b><span>Reproducible systems, so tools run the same everywhere.</span></a>
+    <div class="friends">
+      <a href="https://www.openstreetmap.org">OpenStreetMap</a>
+      <a href="https://qgis.org">QGIS</a>
+      <a href="https://www.gbif.org">GBIF</a>
+      <a href="https://postgis.net">PostGIS</a>
+      <a href="https://www.geopackage.org">GeoPackage</a>
+      <a href="https://www.python.org">Python</a>
+      <a href="https://nixos.org">NixOS</a>
     </div>
   </div>
 </section>
@@ -159,10 +187,10 @@
 <section class="band helpout" id="help">
   <div class="wrap">
     <h2>We'd love to build this with you</h2>
-    <p class="sub">This only works with more people and more places. Every project above has a button to raise your hand. Or write to us directly.</p>
+    <p class="sub">This only works with more people and more places. Every goal above has a button to raise your hand. Or write to us directly.</p>
     <div class="who">
       <div><h3>Neighbours</h3><ul><li>Come on a walk or community day</li><li>Point out a place that needs care</li><li>Try a tool and tell us what's confusing</li></ul></div>
-      <div><h3>Municipalities and organisations</h3><ul><li>Test the nature toolkit on your area</li><li>Share open data or a project brief</li><li>Start a project in your area with us</li></ul></div>
+      <div><h3>Councils, schools and organisations</h3><ul><li>Test the nature toolkit on your area</li><li>Run your own tools and keep your data</li><li>Start a project in your area with us</li></ul></div>
       <div><h3>Researchers, makers, developers</h3><ul><li>Review the ecology and data methods</li><li>Contribute code as the projects open up</li><li>Design, build or adapt something open</li></ul></div>
     </div>
     <p class="contact">Write to <a data-email-text href="#">hello@opensourceoutside.org</a></p>
@@ -173,11 +201,11 @@
   <div class="wrap support">
     <div>
       <h2>Help keep it open</h2>
-      <p class="sub">Everything here stays free to use, copy and change. Soon each project gets its own funding page: when it's funded, work starts, and every month we show where the money went.</p>
+      <p class="sub">Everything here stays free to use, copy and change. Soon each goal gets its own funding page: when it's funded, work starts, and every month we show where the money went.</p>
     </div>
     <div class="coffee">
-      <h3>Fund a project</h3>
-      <p>Not set up yet. Raise your hand on a project above and we'll tell you when its funding page opens.</p>
+      <h3>Fund a goal</h3>
+      <p>Not set up yet. Raise your hand on a goal above and we'll tell you when its funding page opens.</p>
       <button disabled aria-disabled="true">Coming soon</button>
     </div>
   </div>
@@ -186,7 +214,7 @@
 <footer>
   <div class="wrap">
     <span>Open Source Outside · started 2026</span>
-    <span><a href="nl/" hreflang="nl" lang="nl">Nederlands</a> · opensourceoutside.org · opensourceoutside.nl</span>
+    <span>opensourceoutside.org · opensourceoutside.nl</span>
   </div>
 </footer>
 

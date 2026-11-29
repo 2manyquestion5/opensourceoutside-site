@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Source Outside</title>
-<meta name="description" content="Open tools, evenementen en vaardigheden om onze gedeelde ruimte vorm te geven. Bekijk wat er gebouwd is, wat er komt en waar je kunt meedoen.">
+<meta name="description" content="Open tools, evenementen en vaardigheden om de openbare ruimte gezonder, prettiger en meer van ons te maken. Bekijk wat er gebouwd is, wat er komt en waar je kunt meedoen.">
 <link rel="alternate" hreflang="en" href="https://opensourceoutside.org/">
 <link rel="alternate" hreflang="nl" href="https://opensourceoutside.org/nl/">
 <link rel="alternate" hreflang="x-default" href="https://opensourceoutside.org/">
@@ -23,11 +23,11 @@
     </a>
     <nav aria-label="Hoofdmenu">
       <a href="#projecten">Projecten</a>
-      <a href="#gebouwd-op">Gebouwd op</a>
+      <a href="#ai">Hoe we werken</a>
       <a href="#meedoen">Meedoen</a>
-      <a class="lang" href="../" hreflang="en" lang="en">EN</a>
     </nav>
-    <button class="toggle" id="theme" aria-label="Wissel tussen licht en donker"><span></span></button>
+    <a class="globe" href="../" hreflang="en" aria-label="English"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.8 3 2.8 16 0 19M12 2.5c-2.8 3-2.8 16 0 19"/></svg></a>
+    <button class="toggle" id="theme" aria-label="Licht of donker"><span></span></button>
   </div>
 </div>
 
@@ -36,7 +36,7 @@
   <div class="wrap">
     <div>
       <h1>Plekken worden beter als mensen meedoen.</h1>
-      <p class="lede">Daarom is hier alles open: de tools, de evenementen en de vaardigheden om de ruimte die we delen vorm te geven.</p>
+      <p class="lede">Daarom is hier alles open: de tools, de evenementen en de vaardigheden om de ruimte die we delen vorm te geven. Gezondere natuur, straten die voor iedereen werken, buurten die samen dingen repareren, en tools die echt van jou zijn.</p>
       <div class="cta">
         <a class="btn solid" href="#projecten">Bekijk wat er beweegt</a>
         <a class="btn" href="#meedoen">Doe mee</a>
@@ -47,8 +47,8 @@
       <dl>
         <dt>Gestart</dt><dd>November 2026</dd>
         <dt>Bouwers</dt><dd>Voorlopig één persoon. Meer handen welkom</dd>
-        <dt>Werkt al</dt><dd>Een verzamelaar voor natuurdata, plus prototypes voor routeplanning en privé data delen</dd>
-        <dt>Gebouwd op</dt><dd>OpenStreetMap, QGIS en andere open projecten</dd>
+        <dt>Werkt al</dt><dd>Een verzamelaar voor natuurdata, prototypes voor routes en privacy, en onze eigen afgeschermde AI-werkplaats</dd>
+        <dt>Samen met</dt><dd>OpenStreetMap, QGIS en andere open gemeenschappen</dd>
         <dt>Financiering</dt><dd>Nog geen</dd>
       </dl>
     </aside>
@@ -69,64 +69,76 @@
 
 <section class="band" id="projecten">
   <div class="wrap">
-    <h2>Elk project, elke stap</h2>
-    <p class="sub">Elk project is een eigen lijn. Gevulde haltes zijn klaar, de oplichtende halte is waar we nu mee bezig zijn, en open haltes komen daarna. Kom terug: ze schuiven elke week of twee op.</p>
+    <h2>Vier doelen, één routekaart</h2>
+    <p class="sub">Elk doel heeft een eigen lijn. Gevulde haltes zijn klaar, de oplichtende halte is waar we nu mee bezig zijn, open haltes komen daarna en gestippelde zijn nog schetsen. Kom terug: ze schuiven elke week of twee op.</p>
 
     <div class="tracks">
       <article class="track nature">
-        <h3 class="t-name">Natuurnetwerk-toolkit<small>Voor het in kaart brengen van een gemeentelijke ecologische structuur (GES)</small></h3>
-        <p class="t-desc">Laat zien waar soorten leven en zich verplaatsen, vindt de knelpunten, en zegt eerlijk waar de data te dun is om iets te zeggen. Voor een gemeente, een provincie, één park of je eigen onderzoek.</p>
+        <p class="t-proj">Natuurnetwerk-toolkit</p>
+        <h3>Gezondere natuur</h3>
+        <p class="t-desc">Zie waar de natuur in jouw omgeving het goed doet, waar ze onder druk staat, en waar niemand het eigenlijk weet. Voor een gemeente, een provincie, één park of je eigen onderzoek. In Nederland bekend als de gemeentelijke ecologische structuur (GES).</p>
+        <div class="why"><strong>Waarom we dit bouwen</strong>Parken, bermen en waterlopen zijn ook openbare ruimte, en ze maken een plek gezond en fijn om te wonen. Beslissingen erover worden vaak genomen op basis van gebrekkige data die niemand kan controleren. Met open tools kijken bewoners, onderzoekers en gemeenten naar hetzelfde bewijs, en zien ze waar het ontbreekt.</div>
         <p class="t-count">2 klaar · nu: QGIS-plugin</p>
         <ol class="stations">
           <li class="done"><b>Verzamelaar voor open data</b><span>Haalt open natuurdata op en checkt bronnen op updates</span></li>
           <li class="done"><b>Draait op Linux, Windows en Mac</b><span>Geïnstalleerd en getest op elk soort computer</span></li>
-          <li class="now"><b>QGIS-plugin<em>Nu</em></b><span>Alles binnen de GIS-software die onderzoekers al gebruiken</span></li>
+          <li class="now"><b>QGIS-plugin<em>Nu</em></b><span>Alles binnen de gratis kaartsoftware die onderzoekers al gebruiken</span></li>
           <li><b>Installeren in één stap</b><span>Het werkt overal; nu moet het ook makkelijk zijn</span></li>
           <li><b>Elke analysestap zichtbaar</b><span>Geen black box: zie en verander wat elke stap doet</span></li>
           <li><b>Eerste praktijktest: Assen</b><span>Januari 2027</span></li>
           <li><b>Elk gebied, ingesteld op naam</b><span>Een gemeente, een provincie of je eigen grens</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interesse: Natuurnetwerk-toolkit">Ik heb interesse</a><a data-mail="Ik help mee: Natuurnetwerk-toolkit">Ik help mee</a></div>
+        <div class="interest"><a data-mail="Interesse: Gezondere natuur">Ik heb interesse</a><a data-mail="Ik help mee: Gezondere natuur">Ik help mee</a></div>
       </article>
 
       <article class="track route">
-        <h3 class="t-name">Routekaart<small>Begonnen bij skaten, gemaakt voor iedereen die beweegt</small></h3>
-        <p class="t-desc">Vindt de paden die passen bij hoe jij beweegt: de gladde lange route of de snelle. Werkt met gedownloade kaarten, dus je wordt nooit gevolgd, en jij kiest wat je deelt.</p>
+        <p class="t-proj">Routekaart</p>
+        <h3>Straten die werken voor hoe jij beweegt</h3>
+        <p class="t-desc">Vind de gladde, rustige of schaduwrijke weg naar je bestemming, of je nu skate, loopt, fietst of een kinderwagen duwt. Je wordt nooit gevolgd, en jij kiest wat je deelt.</p>
+        <div class="why"><strong>Waarom we dit bouwen</strong>Straten zijn van iedereen, maar ze zijn vooral ontworpen rond de snelste autorit. Als je de prettige routes kent, wordt je onderweg zijn fijner. En wat mensen delen laat precies zien waar straten aan reparatie toe zijn, zonder dat iemand zijn privacy opgeeft.</div>
         <p class="t-count">2 klaar · nu: oppervlakkenkaart Groningen</p>
         <ol class="stations">
-          <li class="done"><b>Routeplanning op voorkeur</b><span>Prototype dat routes kiest op hoe jij het liefst reist</span></li>
-          <li class="done"><b>Data delen met privacy voorop</b><span>Prototype: verbeter de kaart privé, deel alleen wat jij wilt</span></li>
+          <li class="done"><b>Routes op voorkeur</b><span>Prototype dat routes kiest op hoe jij het liefst reist</span></li>
+          <li class="done"><b>Delen met privacy voorop</b><span>Prototype: verbeter de kaart privé, deel alleen wat jij wilt</span></li>
           <li class="now"><b>Straatoppervlakken van Groningen<em>Nu</em></b><span>Gebouwd op OpenStreetMap, code openbaar</span></li>
           <li><b>Eerste testwandeling in Groningen</b><span>December 2026</span></li>
-          <li><b>Prototypes samen in één app</b><span>Routeplanning en delen die samenwerken</span></li>
-          <li><b>Oppervlakken uit foto's</b><span>Ruwe en gladde paden voorspellen waar kaarten niets zeggen</span></li>
+          <li><b>Prototypes samen in één app</b><span>Routes en delen die samenwerken</span></li>
+          <li class="sketch"><b>Open straatmeubilair</b><span>Bankjes en prullenbakken die iedereen kan bestellen, bouwen of aanpassen</span></li>
+          <li class="sketch"><b>Open masterplannen voor straten</b><span>Hoe straten en stoepen gebouwd horen te worden, openlijk opgeschreven</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interesse: Routekaart">Ik heb interesse</a><a data-mail="Ik help mee: Routekaart">Ik help mee</a></div>
+        <div class="interest"><a data-mail="Interesse: Straten die werken voor hoe jij beweegt">Ik heb interesse</a><a data-mail="Ik help mee: Straten die werken voor hoe jij beweegt">Ik help mee</a></div>
       </article>
 
       <article class="track days">
-        <h3 class="t-name">Buurtdagen<small>Wandelingen, opruimacties en praktische vaardigheden</small></h3>
+        <p class="t-proj">Buurtdagen</p>
+        <h3>Buurten die samen dingen repareren</h3>
         <p class="t-desc">Samen naar buiten: vastleggen wat een buurt nodig heeft, opruimen, en leren hoe je dingen zelf repareert.</p>
+        <div class="why"><strong>Waarom we dit bouwen</strong>Een plek voelt als de jouwe als je hem kunt veranderen. Maanden wachten tot een kapot pad gerepareerd wordt, maakt mensen moedeloos. Samen dingen repareren levert vaardigheden, trots en waardigheid op, en geeft gemeenten veel betere informatie over wat er moet gebeuren.</div>
         <p class="t-count">Eerste wandeling: december</p>
         <ol class="stations">
           <li><b>Eerste wandeling met vrienden, Groningen</b><span>December 2026: oppervlakken en spots vastleggen</span></li>
           <li><b>Eerste open buurtdag</b><span>Iedereen kan meedoen</span></li>
           <li><b>Reparatieworkshops</b><span>Paden herstellen, een fundering storten, bladafval opruimen</span></li>
+          <li class="sketch"><b>Open naaipatronen en vermaakte kleding</b><span>Gratis patronen, plus gemaakte stukken als merch die de rest financiert</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interesse: Buurtdagen">Ik heb interesse</a><a data-mail="Ik wil er een organiseren: Buurtdagen">Ik organiseer er een</a></div>
+        <div class="interest"><a data-mail="Interesse: Buurten die samen dingen repareren">Ik heb interesse</a><a data-mail="Ik organiseer er een: Buurtdag">Ik organiseer er een</a></div>
       </article>
 
-      <article class="track ideas">
-        <h3 class="t-name">Ontwerpen en merch<small>Schetsen. Laat weten waarmee we moeten beginnen</small></h3>
-        <p class="t-desc">Open ontwerpen die iedereen kan maken of aanpassen. Een deel verkopen we als kant-en-klare stukken, zodat de merch de rest helpt betalen.</p>
-        <p class="t-count">Geschetst, nog niet begonnen</p>
+      <article class="track tools">
+        <p class="t-proj">ijs</p>
+        <h3>Eigen tools, eigen data</h3>
+        <p class="t-desc">Een manier voor mensen, scholen, bibliotheken en buurten om hun eigen computers en servers te draaien, opgebouwd uit eenvoudige bouwstenen, zonder alles uit handen te geven aan een groot techbedrijf.</p>
+        <div class="why"><strong>Waarom we dit bouwen</strong>Steeds meer van het openbare leven draait op systemen van een paar bedrijven die aan jouw data verdienen. Een bibliotheek, een school of een buurt moet haar eigen data kunnen houden en haar eigen regels kunnen bepalen. Dat is privacy en waardigheid, online.</div>
+        <p class="t-count">3 klaar · nu: het archief plannen</p>
         <ol class="stations">
-          <li><b>Open naaipatronen en vermaakte kleding</b><span>Gratis patronen, plus gemaakte stukken als merch</span></li>
-          <li><b>Open straatmeubilair</b><span>Bankjes en prullenbakken die iedereen kan bestellen, bouwen of aanpassen</span></li>
-          <li><b>Open masterplannen voor de stad</b><span>Hoe straten en stoepen worden aangelegd, openlijk opgeschreven</span></li>
-          <li><b>Buurtservers</b><span>Zodat mensen en gemeenschappen hun eigen data bezitten</span></li>
+          <li class="done"><b>Een systeem uit herbruikbare blokken</b><span>Kies de onderdelen die je nodig hebt; deel ze met anderen</span></li>
+          <li class="done"><b>Afgeschermde ruimtes voor AI</b><span>Agents werken in afgesloten kamers; elke muurtest geslaagd</span></li>
+          <li class="done"><b>desk, onze werkplek, dagelijks in gebruik</b><span>Waar elk AI-verzoek en elk resultaat wordt beheerd en vastgelegd</span></li>
+          <li class="now"><b>Eén archief voor al onze data<em>Nu</em></b><span>Alles terugvinden, bewaard op onze eigen machines</span></li>
+          <li><b>Buurtservers</b><span>Voor scholen, bibliotheken en buurten</span></li>
+          <li><b>Zelf installeren</b><span>Een opzet die iedereen kan volgen</span></li>
         </ol>
-        <div class="interest"><a data-mail="Interesse: Ontwerpen en merch">Dit wil ik</a><a data-mail="Ik help mee: Ontwerpen en merch">Ik help mee</a></div>
+        <div class="interest"><a data-mail="Interesse: Eigen tools, eigen data">Ik heb interesse</a><a data-mail="Ik help mee: Eigen tools, eigen data">Ik help mee</a></div>
       </article>
     </div>
 
@@ -134,24 +146,40 @@
       <b>De organisatie</b>
       <span class="d">Domeinen en e-mail</span>
       <span class="d">Site in het Engels en Nederlands</span>
-      <span class="n">Financieringspagina per project</span>
+      <span class="n">Financieringspagina per doel</span>
       <span class="n">Maandelijkse updates en geldverslag</span>
     </div>
   </div>
 </section>
 
-<section class="band built" id="gebouwd-op">
+<section class="band ai built" id="ai">
   <div class="wrap">
-    <h2>Gebouwd op open projecten</h2>
+    <div>
+      <h2>We gebruiken AI. Zo doen we dat.</h2>
+      <p class="sub">We denken dat AI goed gebruikt kan worden, dus zijn we er liever open over dan dat we het verstoppen. Veel van de code hier is geschreven met AI-agents, en daardoor kan zo'n klein team zoveel bouwen.</p>
+      <p class="sub">We hebben er onze eigen werkplek voor gebouwd, desk, en die hoort bij ijs. Net als al het andere wordt die open, zodat anderen ook veilig met AI kunnen werken.</p>
+    </div>
+    <div class="ai-points">
+      <div><b>Afgeschermd</b><span>AI-agents werken in afgesloten ruimtes op onze eigen computer en zien alleen de bestanden die wij ze geven.</span></div>
+      <div><b>Een mens controleert</b><span>Niets gaat naar buiten voordat een mens het heeft getest en bekeken.</span></div>
+      <div><b>Mensen beslissen</b><span>AI helpt tools bouwen. Het beslist nooit iets over jouw straat, park of data.</span></div>
+      <div><b>Alles vastgelegd</b><span>Elk verzoek, elk bestand dat de AI zag en elk bestand dat het maakte, wordt bijgehouden.</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="gebouwd-op">
+  <div class="wrap">
+    <h2>Gebouwd met open gemeenschappen</h2>
     <p class="sub">Niets hiervan begint vanaf nul. Deze projecten doen het zware werk, en we willen iets teruggeven in plaats van alleen te nemen.</p>
-    <div class="logos">
-      <a href="https://www.openstreetmap.org"><b>OpenStreetMap</b><span>De vrije wereldkaart, gemaakt door vrijwilligers. De basis van de routekaart.</span></a>
-      <a href="https://qgis.org"><b>QGIS</b><span>Gratis GIS-software. De natuurtoolkit verhuist erheen als plugin.</span></a>
-      <a href="https://postgis.net"><b>PostGIS</b><span>De ruimtelijke database achter ons eigen datawerk.</span></a>
-      <a href="https://www.geopackage.org"><b>GeoPackage</b><span>Een open bestandsformaat, zodat iedereen de data kan meenemen.</span></a>
-      <a href="https://www.gbif.org"><b>GBIF</b><span>Open waarnemingen van soorten, wereldwijd.</span></a>
-      <a href="https://www.python.org"><b>Python</b><span>De taal waarin alle analyses geschreven zijn.</span></a>
-      <a href="https://nixos.org"><b>NixOS</b><span>Reproduceerbare systemen, zodat tools overal hetzelfde draaien.</span></a>
+    <div class="friends">
+      <a href="https://www.openstreetmap.org">OpenStreetMap</a>
+      <a href="https://qgis.org">QGIS</a>
+      <a href="https://www.gbif.org">GBIF</a>
+      <a href="https://postgis.net">PostGIS</a>
+      <a href="https://www.geopackage.org">GeoPackage</a>
+      <a href="https://www.python.org">Python</a>
+      <a href="https://nixos.org">NixOS</a>
     </div>
   </div>
 </section>
@@ -159,10 +187,10 @@
 <section class="band helpout" id="meedoen">
   <div class="wrap">
     <h2>We bouwen dit graag samen met jou</h2>
-    <p class="sub">Dit werkt alleen met meer mensen en meer plekken. Bij elk project hierboven kun je je hand opsteken. Of mail ons direct.</p>
+    <p class="sub">Dit werkt alleen met meer mensen en meer plekken. Bij elk doel hierboven kun je je hand opsteken. Of mail ons direct.</p>
     <div class="who">
       <div><h3>Buurtbewoners</h3><ul><li>Loop mee met een wandeling of buurtdag</li><li>Wijs een plek aan die aandacht nodig heeft</li><li>Probeer een tool en vertel wat onduidelijk is</li></ul></div>
-      <div><h3>Gemeenten en organisaties</h3><ul><li>Test de natuurtoolkit op jullie gebied</li><li>Deel open data of een projectopdracht</li><li>Start samen een project in jullie gebied</li></ul></div>
+      <div><h3>Gemeenten, scholen en organisaties</h3><ul><li>Test de natuurtoolkit op jullie gebied</li><li>Draai je eigen tools en houd je data zelf</li><li>Start samen een project in jullie gebied</li></ul></div>
       <div><h3>Onderzoekers, makers, developers</h3><ul><li>Kijk mee naar de ecologische en datamethodes</li><li>Draag code bij zodra projecten openbaar worden</li><li>Ontwerp, bouw of pas iets open aan</li></ul></div>
     </div>
     <p class="contact">Mail naar <a data-email-text href="#">hello@opensourceoutside.org</a></p>
@@ -173,11 +201,11 @@
   <div class="wrap support">
     <div>
       <h2>Help het open te houden</h2>
-      <p class="sub">Alles hier blijft gratis om te gebruiken, te kopiëren en aan te passen. Binnenkort krijgt elk project een eigen financieringspagina: is het gefinancierd, dan begint het werk, en elke maand laten we zien waar het geld heen ging.</p>
+      <p class="sub">Alles hier blijft gratis om te gebruiken, te kopiëren en aan te passen. Binnenkort krijgt elk doel een eigen financieringspagina: is het gefinancierd, dan begint het werk, en elke maand laten we zien waar het geld heen ging.</p>
     </div>
     <div class="coffee">
-      <h3>Financier een project</h3>
-      <p>Nog niet ingericht. Steek je hand op bij een project hierboven, dan laten we het weten zodra de financieringspagina opent.</p>
+      <h3>Financier een doel</h3>
+      <p>Nog niet ingericht. Steek je hand op bij een doel hierboven, dan laten we het weten zodra de financieringspagina opent.</p>
       <button disabled aria-disabled="true">Binnenkort</button>
     </div>
   </div>
@@ -186,7 +214,7 @@
 <footer>
   <div class="wrap">
     <span>Open Source Outside · gestart in 2026</span>
-    <span><a href="../" hreflang="en" lang="en">English</a> · opensourceoutside.org · opensourceoutside.nl</span>
+    <span>opensourceoutside.org · opensourceoutside.nl</span>
   </div>
 </footer>
 
