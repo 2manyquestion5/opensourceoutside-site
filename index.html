@@ -1,58 +1,332 @@
 <!DOCTYPE html>
+<!--
+  Open Source Outside: version 4 of the city, "The city and its region". See PLAN.md.
+
+  One main city, made of quarters that touch, with everything in it: the
+  town hall, the square, the café, hubs and open designs. Around it a few
+  towns and villages, then countryside fading into fog. Everything is
+  generated from fixed numbers ("seeds"), so it's the same on every visit.
+  People notice things, the loop (Notice, Share, Understand, Plan, Fix)
+  runs in every area, and fixes make places and connections better.
+  The map clears slowly: one new place per visit, or when you send
+  someone to explore.
+
+  Files:
+  - index.html (this file): structure and all fixed text, one <article> per card.
+  - style.css: the look (Purple Mist, dark and light).
+  - script.js: the world, the movement, and everything you can do.
+
+  Names: tags and attributes (<article>, <button>, hidden, aria-*) are
+  standard HTML. Every class/id value and data-* attribute is a name we chose.
+-->
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Open Source Outside | City v4</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Source Outside</title>
+  <meta name="description" content="Places get better when people get involved. Open tools, events and skills to shape the spaces we share.">
+  <meta name="theme-color" content="#151222" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ddd4ee" media="(prefers-color-scheme: light)">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <header class="hero">
-        <div class="container">
-            <h1>Open Source Outside</h1>
-            <p class="tagline">Public spaces owned by the public. Maintenance that improves, not just preserves.</p>
+
+  <!-- ===== The world ===== -->
+  <main class="map" tabindex="0" aria-label="The city and its region. Drag to move, scroll to zoom, click a name to open it, click anywhere in a mapped area to add a report.">
+    <svg class="map-svg" aria-hidden="true"></svg>
+  </main>
+
+  <!-- ===== Always visible: who we are and what to do first ===== -->
+  <header class="hello">
+    <p class="brand">Open Source Outside</p>
+    <p class="sentence">Places get better when people get involved. So everything here is open: the tools, the events and the skills to shape the spaces we share.</p>
+    <div class="hello-actions">
+      <button class="btn btn-main follow" type="button">Follow a report</button>
+      <a class="btn donate" href="#support">Buy us a coffee</a>
+      <p class="impact" hidden></p>
+    </div>
+    <p class="citystats"><span class="stats-text"></span> <button class="linkish fresh" type="button">Start fresh</button></p>
+  </header>
+
+  <button class="theme" type="button" aria-label="Switch between dark and light"></button>
+
+  <!-- ===== Zoom levels: the same world at three scales ===== -->
+  <div class="levels" role="group" aria-label="Zoom level">
+    <button type="button" data-level="far" aria-pressed="false">Masterplan</button>
+    <button type="button" data-level="mid" aria-pressed="true">Neighbourhood</button>
+    <button type="button" data-level="near" aria-pressed="false">Objects</button>
+  </div>
+
+  <!-- ===== The map key: script.js fills it for the zoom level you're on ===== -->
+  <button class="key-btn" type="button" aria-expanded="false" aria-controls="key">Key</button>
+  <section class="key" id="key" aria-label="Map key" hidden>
+    <p class="key-title"></p>
+    <ul class="key-list"></ul>
+    <p class="key-foot">In cards and the roadmap: solid is built, dashed is being built, dotted is planned.</p>
+  </section>
+
+  <!-- ===== Live feed: what's happening right now ===== -->
+  <div class="feed" aria-live="polite" aria-label="What's happening"></div>
+
+  <!-- ===== Shortcuts. script.js adds the buttons. ===== -->
+  <nav class="places" aria-label="Shortcuts"></nav>
+
+  <!-- ===== The cards. script.js opens the right one. =====
+       data-layer: its colour. data-status: now, next or later (solid,
+       dashed or dotted line under the title). -->
+  <aside class="card" aria-live="polite" hidden>
+    <button class="close" type="button">Close</button>
+
+    <!-- One card for every neighbourhood: script.js fills it in. -->
+    <article class="place" id="hood" data-title="Neighbourhood" data-layer="brand" data-status="now" hidden>
+      <p class="kicker hood-kicker"></p>
+      <h2 class="hood-name"></h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead hood-lead"></p>
+      <div class="meter"><span class="meter-fill"></span></div>
+      <p class="small hood-meter-text"></p>
+      <ul class="list hood-facts"></ul>
+      <p class="road-tool hood-links-title">Connections</p>
+      <div class="hood-links"></div>
+      <button class="btn explore" type="button" hidden>Send someone to explore</button>
+      <p class="small explore-note" hidden></p>
+      <div class="try">
+        <p class="try-title" id="mode-label">Try it: show the streets here for</p>
+        <div class="choice" role="group" aria-labelledby="mode-label">
+          <button type="button" data-mode="walk" aria-pressed="true">Walking</button>
+          <button type="button" data-mode="wheel" aria-pressed="false">Wheelchair</button>
+          <button type="button" data-mode="skate" aria-pressed="false">Skateboard</button>
         </div>
-    </header>
+        <div class="chart" data-chart="routes"></div>
+        <p class="readout" data-out="routes"></p>
+        <p class="example">Routes, with example data. Works in every neighbourhood.</p>
+      </div>
+      <p class="example">An example place, generated. Real places come with real data.</p>
+    </article>
 
-    <main class="container">
-        <section class="dashboard">
-            <div class="card">
-                <h2>City Status & Region Map</h2>
-                <div id="city-map" class="map-grid">
-                    <!-- Dynamic grid injected by script.js -->
-                </div>
-                <div class="map-key">
-                    <span class="key-item"><i class="dot healthy"></i> Thriving</span>
-                    <span class="key-item"><i class="dot needs-care"></i> Needs Care</span>
-                    <span class="key-item"><i class="dot upgrading"></i> Being Improved</span>
-                </div>
-            </div>
+    <article class="place" id="how" data-title="How it works" data-layer="brand" data-status="now" hidden>
+      <p class="kicker">The loop, in every neighbourhood</p>
+      <h2>How it works</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Every neighbourhood runs the same loop. Someone notices something, and it gets shared, understood, planned and fixed. Then it gets noticed again, because places never stop changing.</p>
+      <p>Each report carries a small ring with five parts, one for each step. Our tools each do one step:</p>
+      <ul class="road-items steps">
+        <li class="building" data-layer="brand"><span><b>Notice</b>: Community reports, the pins on the map</span></li>
+        <li class="building" data-layer="ijs"><span><b>Share</b>: ijs, the server in each neighbourhood's hub</span></li>
+        <li data-layer="nature"><span><b>Understand</b>: Routes and the Nature network, the street colours and green corridors</span></li>
+        <li class="planned" data-layer="care"><span><b>Plan</b>: Maintenance planning, most urgent first</span></li>
+        <li class="planned" data-layer="furniture"><span><b>Fix</b>: crews, and open designs anyone can build</span></li>
+      </ul>
+      <p class="small">Solid is built, dashed is being built, dotted is planned.</p>
+      <p>When the same spot keeps breaking, the answer isn't another repair. If something needs that much maintenance, it was badly designed, so it gets redesigned.</p>
+      <p class="road-tool">How to read the map</p>
+      <p>Zoomed out you see the masterplan: every place coloured by its condition, and the roads, footpaths and green corridors between them. In the middle you see streets, people and reports. Close up you see objects, and each one opens its open design. The <button class="linkish open-key" type="button">map key</button> shows what every symbol means at the level you're on.</p>
+      <div class="try">
+        <p class="try-title">Where every report is right now</p>
+        <div class="chart" data-chart="stream"></div>
+        <p class="example">Live, from your area's records. Example data.</p>
+      </div>
+      <div class="try">
+        <p class="try-title">Waiting to be planned, most urgent first</p>
+        <div data-out="queue"></div>
+      </div>
+      <div class="try">
+        <p class="try-title">Fixed lately</p>
+        <div data-out="fixed"></div>
+      </div>
+    </article>
 
-            <div class="card">
-                <h2>Asset Stewardship</h2>
-                <p>Select any zone on the map to inspect its history, community notes, and log quick improvements.</p>
-                <div id="asset-detail" class="asset-detail">
-                    <em>Click a zone on the map to view details.</em>
-                </div>
-            </div>
-        </section>
+    <article class="place" id="designs" data-title="Designs" data-layer="furniture" data-status="next" hidden>
+      <p class="kicker">Open designs</p>
+      <h2>Designs</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">How things in the street are made, open for anyone to build, change and repair. From a whole street down to the jacket you wear on it.</p>
+      <p>Every design answers the same questions: what it's for, what it looks like, what you need, how to make it, how to change it, and who may use it.</p>
+      <ul class="design-index">
+        <li><button class="design-link" type="button" data-open="design-crossing"><span class="scale">Street</span> Raised crossing</button></li>
+        <li><button class="design-link" type="button" data-open="design-bench"><span class="scale">Object</span> Bench</button></li>
+        <li><button class="design-link" type="button" data-open="design-patch"><span class="scale">Person</span> Patch a jacket</button></li>
+      </ul>
+      <p class="small">You'll find them in the world too: zoom in and click a bench, a redesigned crossing or a square.</p>
+      <p class="example">Example designs, to show the format. Real ones are coming.</p>
+    </article>
 
-        <section class="manifesto">
-            <h2>The City v4 Manifesto</h2>
-            <ul>
-                <li><strong>Public Ownership:</strong> Spaces belong to everyone who uses them.</li>
-                <li><strong>Joyful Maintenance:</strong> Maintenance should feel like gardening, not paperwork.</li>
-                <li><strong>Slow & Sustainable:</strong> Build for decades, nurture every season.</li>
-            </ul>
-        </section>
-    </main>
+    <article class="place sheet" id="design-crossing" data-title="Raised crossing" data-layer="routes" data-status="later" hidden>
+      <p class="kicker">Design · Street scale</p>
+      <h2>Raised crossing</h2><span class="mark" aria-hidden="true"></span>
+      <p class="example-tag">Example design</p>
+      <svg class="drawing" viewBox="0 0 320 150" role="img" aria-label="Side view: the road rises on two gentle ramps to pavement level, so the crossing is flat.">
+        <path class="ds-ground" d="M10 110 H70 L100 80 H220 L250 110 H310"/>
+        <path class="ds-kerb" d="M10 80 H40 M280 80 H310"/>
+        <path class="ds-part" d="M100 80 H220"/>
+        <path class="ds-dim" d="M70 125 H100 M220 125 H250 M100 62 H220"/>
+        <text class="ds-text" x="85" y="142" text-anchor="middle">ramp</text>
+        <text class="ds-text" x="160" y="56" text-anchor="middle">flat, at pavement height</text>
+        <text class="ds-text" x="235" y="142" text-anchor="middle">ramp</text>
+      </svg>
+      <p class="sheet-h">What it's for</p>
+      <p>A crossing where the road comes up to the pavement instead of the other way round. Cars slow down, and wheelchairs, prams and skateboards cross flat. It's the fix for a crossing that keeps breaking.</p>
+      <p class="sheet-h">What you need</p>
+      <ul class="small-list"><li>Ramp units on both sides</li><li>Paving at pavement height</li><li>Tactile tiles at both kerbs</li><li>A drain on the uphill side</li></ul>
+      <p class="sheet-h">How to make it</p>
+      <ol class="small-list"><li>Count who crosses and when.</li><li>Plan the water first: where does the rain go now?</li><li>Break out, lay the ramps, then the flat top.</li><li>Tactile tiles last, lined up with the kerbs.</li></ol>
+      <p class="sheet-h">How to change it</p>
+      <p>Gentler ramps on bus routes. Wider for school streets. Add a planter to narrow the road.</p>
+      <p class="sheet-h">Who may use it</p>
+      <p>Anyone. Example licence: CC BY-SA 4.0, so changes stay open too.</p>
+    </article>
 
-    <footer>
-        <div class="container">
-            <p>Contact: <a href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a> | Open Source Public Infrastructure</p>
+    <article class="place sheet" id="design-bench" data-title="Bench" data-layer="furniture" data-status="later" hidden>
+      <p class="kicker">Design · Object scale</p>
+      <h2>Bench</h2><span class="mark" aria-hidden="true"></span>
+      <p class="example-tag">Example design</p>
+      <svg class="drawing" viewBox="0 0 320 150" role="img" aria-label="Side view of a bench: two frames, a seat of slats and a backrest.">
+        <path class="ds-ground" d="M10 130 H310"/>
+        <path class="ds-part" d="M70 130 V80 M250 130 V80 M60 80 H260 M70 80 L80 30 M250 80 L240 30 M80 34 H240 M78 50 H242"/>
+        <path class="ds-dim" d="M60 95 H260 M285 80 V130"/>
+        <text class="ds-text" x="160" y="110" text-anchor="middle">5 slats, reused wood</text>
+        <text class="ds-text" x="292" y="108">45</text>
+      </svg>
+      <p class="sheet-h">What it's for</p>
+      <p>A place to rest every few hundred metres, so people who need a break can still walk the street.</p>
+      <p class="sheet-h">What you need</p>
+      <ul class="small-list"><li>Two steel frames</li><li>Seven slats (reused hardwood works)</li><li>Bolts that one spanner fits</li><li>Anchors for the ground</li></ul>
+      <p class="sheet-h">How to make it</p>
+      <ol class="small-list"><li>Cut the slats to length.</li><li>Bolt them to the frames.</li><li>Anchor it where people already stop.</li></ol>
+      <p class="sheet-h">How to change it</p>
+      <p>Longer or shorter. Add armrests: they help people stand up. Swap one broken slat, not the whole bench.</p>
+      <p class="sheet-h">Who may use it</p>
+      <p>Anyone. Example licence: CERN-OHL-S, an open hardware licence.</p>
+    </article>
+
+    <article class="place sheet" id="design-patch" data-title="Patch a jacket" data-layer="brand" data-status="later" hidden>
+      <p class="kicker">Lesson · Person scale</p>
+      <h2>Patch a jacket</h2><span class="mark" aria-hidden="true"></span>
+      <p class="example-tag">Example lesson</p>
+      <svg class="drawing" viewBox="0 0 320 150" role="img" aria-label="A jacket sleeve with a patch over the elbow, sewn with visible running stitches.">
+        <path class="ds-part" d="M40 30 L130 20 L280 60 L270 120 L120 110 L30 90 Z"/>
+        <rect class="ds-patch" x="150" y="50" width="70" height="50" rx="8"/>
+        <path class="ds-stitch" d="M156 56 H214 M156 66 H214 M156 76 H214 M156 86 H214 M156 94 H214"/>
+        <text class="ds-text" x="185" y="135" text-anchor="middle">patch 2 cm bigger than the hole</text>
+      </svg>
+      <p class="sheet-h">What it's for</p>
+      <p>Making a second-hand jacket last longer, and look like yours. Same idea as the street: repair it, change it, keep using it.</p>
+      <p class="sheet-h">What you need</p>
+      <ul class="small-list"><li>A piece of sturdy fabric</li><li>Thick thread in a colour you like</li><li>A needle and pins</li></ul>
+      <p class="sheet-h">How to make it</p>
+      <ol class="small-list"><li>Cut the patch 2 cm bigger than the hole all round.</li><li>Pin it on, inside or outside.</li><li>Rows of running stitch across it.</li><li>Knot on the inside.</li></ol>
+      <p class="sheet-h">How to change it</p>
+      <p>Any shape. Hidden stitches or loud ones. One patch, or a sleeve full of them.</p>
+      <p class="sheet-h">Who may use it</p>
+      <p>Anyone. Example licence: CC BY-SA 4.0. Learn it at a workshop on a square.</p>
+    </article>
+
+    <article class="place" id="square" data-title="A square" data-layer="brand" data-status="later" hidden>
+      <p class="kicker">Events</p>
+      <h2>The square</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Places get looked after best when people do it together.</p>
+      <div class="event">
+        <p class="event-tag">Example event</p>
+        <p class="event-title">Leaf clean-up, and learn to clear a drain</p>
+        <p>Rake, bag and clear the drains before the winter rain, and learn how to keep them clear yourself.</p>
+      </div>
+      <div class="event">
+        <p class="event-tag">Example workshop</p>
+        <p class="event-title">Patch a second-hand jacket</p>
+        <p><button class="linkish design-link" type="button" data-open="design-patch">See the lesson</button></p>
+      </div>
+      <p>Clean-ups, planning walks and learn-to-fix workshops are coming. Want one in your neighbourhood? <a class="mail" href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a></p>
+    </article>
+
+    <article class="place" id="townhall" data-title="Work with us" data-layer="brand" data-status="now" hidden>
+      <p class="kicker">Councils and companies</p>
+      <h2>Work with us</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">We help councils, organisations and neighbourhoods put these tools to work on their own places, and turn what people notice into decisions that hold up.</p>
+      <p class="sheet-h">What we can do for you</p>
+      <ul class="small-list">
+        <li>Set up the tools for your place, on your own servers</li>
+        <li>Find out where your streets and green spaces fall short, with data you can check</li>
+        <li>Run public events: clean-ups, planning walks and learn-to-fix workshops</li>
+        <li>Design street furniture and street patterns, published openly</li>
+      </ul>
+      <p>Everything is open source. You can keep using it, change it and host it yourself, with or without us. Paid work is how we keep it that way.</p>
+      <p><a class="mail" href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a></p>
+      <p class="small">This site is open source too. <a href="https://github.com/2manyquestion5/opensourceoutside-site">Here's the code</a>.</p>
+    </article>
+
+    <article class="place" id="support" data-title="Support us" data-layer="care" data-status="now" hidden>
+      <p class="kicker">Support</p>
+      <h2>Keep it open</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Everything here is free to use, change and host yourself. If it's useful to you, or you just like the idea, you can help keep it that way.</p>
+      <div class="support-options">
+        <div class="support-option">
+          <p class="event-title">Buy us a coffee</p>
+          <p>A one-off thank you, any amount.</p>
+          <a class="btn btn-main donate" href="#support">Buy us a coffee</a>
         </div>
-    </footer>
+        <div class="support-option">
+          <p class="event-title">Support every month</p>
+          <p>Steady support lets us plan events and keep tools maintained, not just built.</p>
+          <a class="btn donate" href="#support">Support monthly</a>
+        </div>
+        <div class="support-option">
+          <p class="event-title">Sponsor something specific</p>
+          <p>An event in your neighbourhood, a design, or a feature you need.</p>
+          <a class="btn mail-btn" href="mailto:hello@opensourceoutside.org?subject=Sponsoring%20something">Get in touch</a>
+        </div>
+        <div class="support-option">
+          <p class="event-title">Hire us</p>
+          <p>For councils, organisations and companies.</p>
+          <button class="btn" type="button" data-open="townhall">Work with us</button>
+        </div>
+      </div>
+      <p class="sheet-h">What it pays for</p>
+      <ul class="small-list"><li>Time to build and maintain the tools</li><li>Events and workshops, and their materials</li><li>Building and testing open designs</li><li>Hosting</li></ul>
+      <p class="small">You'll find the café on the main square too.</p>
+    </article>
 
-    <script src="script.js"></script>
+    <article class="place" id="planned" data-title="What's planned" data-layer="brand" data-status="next" hidden>
+      <p class="kicker">The roadmap</p>
+      <h2>What's planned</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Each tool shows up somewhere in the world. While this card is open, those places glow on the map.</p>
+      <p>Solid is built, dashed is being built, dotted is planned. No dates, because they move.</p>
+      <div class="roadmap-list"></div>
+      <form class="idea-form">
+        <label for="idea-text"><b>Add an idea</b></label>
+        <div class="idea-row">
+          <input id="idea-text" type="text" maxlength="60" placeholder="A map of quiet places to sit" autocomplete="off">
+          <button class="btn btn-main" type="submit">Add</button>
+        </div>
+      </form>
+      <div class="ideas-out"></div>
+    </article>
+
+    <!-- Filled by script.js while you follow a report. -->
+    <article class="place" id="following" data-title="Following a report" data-layer="brand" data-status="now" hidden>
+      <p class="kicker follow-where">Following a report</p>
+      <h2 class="follow-title"></h2><span class="mark" aria-hidden="true"></span>
+      <ol class="follow-steps"></ol>
+      <p class="example">Example people and reports.</p>
+      <button class="btn stop-follow" type="button">Stop following</button>
+    </article>
+  </aside>
+
+  <!-- ===== Adding a report ===== -->
+  <form class="report-form" hidden>
+    <p class="form-title">What did you notice here?</p>
+    <div class="choice" role="group" aria-label="Kind of report">
+      <button type="button" data-kind="unsafe" aria-pressed="true">Unsafe</button>
+      <button type="button" data-kind="broken" aria-pressed="false">Broken</button>
+      <button type="button" data-kind="nature" aria-pressed="false">Nature</button>
+    </div>
+    <label class="sr" for="report-text">Describe it in a few words</label>
+    <input id="report-text" type="text" maxlength="80" placeholder="Curb too high to cross with a pram" autocomplete="off">
+    <div class="form-actions">
+      <button class="btn btn-main" type="submit">Add report</button>
+      <button class="btn cancel" type="button">Cancel</button>
+    </div>
+    <p class="small">In this prototype your report stays in your browser.</p>
+  </form>
+
+  <div class="tooltip" role="status"></div>
+  <noscript><p class="noscript">This site is a world you explore, so it needs JavaScript. You can reach us at hello@opensourceoutside.org.</p></noscript>
+  <script src="script.js"></script>
 </body>
 </html>
