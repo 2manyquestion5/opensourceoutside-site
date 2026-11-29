@@ -73,70 +73,78 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
 .map.dragging { cursor: grabbing; }
 .map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-/* the city itself: quiet */
-.c-minor { stroke: var(--street); stroke-width: 1.6; fill: none; stroke-linecap: round; }
-.c-major { stroke: var(--street-major); stroke-width: 6; fill: none; stroke-linecap: round; }
-.c-water { fill: var(--water); }
-.c-park  { fill: var(--park); }
-.c-loop  { stroke: var(--loop); stroke-width: 16; fill: none; }
-.c-loop-line { stroke: var(--ground); stroke-width: 1.5; stroke-dasharray: 10 12; fill: none; }
-/* districts: a calm patch, outlined in the tool's colour and status style */
-.d-area  { fill: var(--district); stroke: var(--layer); stroke-width: 2.5; }
-.d-area.next  { stroke-dasharray: 14 9; }
-.d-area.later { stroke-dasharray: 1.5 9; stroke-linecap: round; }
-.d-name  { fill: var(--bright); font: 800 34px "Archivo", sans-serif; font-stretch: 112%; letter-spacing: -0.5px; }
-.d-tool  { fill: var(--muted); font: 600 16px "Archivo", sans-serif; }
-.d-label { fill: var(--muted); font: 600 13px "Archivo", sans-serif; }
-/* district contents */
-.x-home  { fill: var(--ijs); fill-opacity: 0.85; }
-.x-hub   { fill: var(--ground); stroke: var(--ijs); stroke-width: 3; }
-.x-share { stroke: var(--ijs); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.x-seg   { stroke: var(--routes); stroke-width: 6; stroke-linecap: round; }
-.x-seg.bad { stroke: var(--problem); stroke-dasharray: 2 10; }
-.x-node  { fill: var(--routes); }
-.x-patch { fill: var(--nature); fill-opacity: 0.2; stroke: var(--nature); stroke-width: 2; }
-.x-link  { stroke: var(--nature); stroke-width: 4; stroke-linecap: round; }
-.x-gap   { stroke: var(--problem); stroke-width: 3; stroke-dasharray: 3 8; stroke-linecap: round; }
-.x-board { fill: var(--care); }
-.x-depot { fill: none; stroke: var(--care); stroke-width: 3; }
-.x-bench { fill: none; stroke: var(--furniture); stroke-width: 3; stroke-linecap: round; }
-.x-pin   { fill: var(--accent); stroke: var(--ground); stroke-width: 3; }
-.x-tree  { fill: var(--nature); fill-opacity: 0.55; }
-.x-plaza { fill: var(--district); stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 1.5 9; stroke-linecap: round; }
-.x-hall  { fill: var(--district); stroke: var(--accent); stroke-width: 2.5; }
-.x-event { fill: var(--accent); }
-.x-corner      { fill: none; stroke: var(--problem); stroke-width: 3; stroke-dasharray: 3 6; }
-.x-corner.done { stroke: var(--nature); stroke-dasharray: none; }
-/* the unmapped city: still there, but only as faint dots until someone records it */
-.c-unmapped { fill: url(#unmapped); }
-.c-edge { fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 2 6; opacity: 0.6; }
-.c-heat { fill: var(--accent); opacity: 0.05; }
-/* the roadmap, as plots beside each district */
-.plot { fill: none; stroke: var(--layer); stroke-width: 2; opacity: 0.45; transition: opacity 0.4s; }
-.plot.built { fill: var(--layer); fill-opacity: 0.35; }
-.plot.building { stroke-dasharray: 8 5; fill: url(#scaffold); }
-.plot.planned { stroke-dasharray: 1.5 6; stroke-linecap: round; }
-.plot-label { fill: var(--muted); font: 600 11px "Archivo", sans-serif; opacity: 0; transition: opacity 0.4s; }
-.show-plans .plot { opacity: 1; }
-.show-plans .plot-label { opacity: 1; }
-/* small live graphics inside the districts */
-.g-line { fill: none; stroke: var(--layer); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.g-base { stroke: var(--rule); stroke-width: 1.5; }
-.g-ring-bg { fill: none; stroke: var(--rule); stroke-width: 10; }
-.g-ring { fill: none; stroke: var(--routes); stroke-width: 10; stroke-linecap: round; }
-.g-ring-text { fill: var(--bright); font: 800 20px "Archivo", sans-serif; }
-.g-pulse { fill: none; stroke: var(--ijs); stroke-width: 2; }
-.g-bar { fill: var(--care); }
-.g-dot { fill: var(--furniture); }
-/* people: residents wander, crews go out to fix */
-.p-person { fill: var(--text); stroke: var(--ground); stroke-width: 2; }
-.p-crew { fill: var(--furniture); stroke: var(--ground); stroke-width: 2; }
-.p-explorer { fill: var(--text); stroke: var(--accent); stroke-width: 2; }
-/* reports and their travellers on the loop road */
-.r-pin   { stroke: var(--ground); stroke-width: 3; }
-.r-mine  { stroke: var(--bright); }
-.r-token { stroke: var(--ground); stroke-width: 2.5; }
-.r-tether { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 5; fill: none; }
+/* ---------- The world ----------
+   Sizes are in world units: at the middle zoom level, 1 unit is about half a
+   screen pixel. Classes on the <svg> (z-far, z-mid, z-near) switch what shows. */
+.c-open   { fill: url(#open); }                                  /* land between neighbourhoods */
+.c-minor  { stroke: var(--street); stroke-width: 5; fill: none; stroke-linecap: round; }
+.c-major  { stroke: var(--street-major); stroke-width: 12; fill: none; stroke-linecap: round; }
+.c-water  { stroke: var(--water); stroke-width: 70; fill: none; stroke-linecap: round; }
+.c-park   { fill: var(--park); }
+.c-tree   { fill: var(--nature); fill-opacity: 0.5; }
+
+/* A neighbourhood's outline: its colour is its condition */
+.h-land   { fill: var(--district); stroke-width: 4; }
+.h-weak   { stroke: var(--problem); stroke-dasharray: 3 12; stroke-linecap: round; }
+.h-fair   { stroke: var(--faint); }
+.h-good   { stroke: var(--nature); }
+.h-unknown { fill: url(#open); stroke: var(--faint); stroke-width: 3; stroke-dasharray: 3 14; stroke-linecap: round; opacity: 0.8; }
+.h-wash   { opacity: 0; transition: opacity 0.4s; }               /* the masterplan colour, zoomed out */
+.h-wash.h-weak { fill: var(--problem); stroke: none; } .h-wash.h-fair { fill: var(--faint); stroke: none; } .h-wash.h-good { fill: var(--nature); stroke: none; }
+.h-name   { fill: var(--bright); font: 800 46px "Archivo", sans-serif; font-stretch: 112%; letter-spacing: -0.5px; }
+.h-type   { fill: var(--muted); font: 600 22px "Archivo", sans-serif; }
+.h-name, .h-type, .h-far, .t-label { paint-order: stroke; stroke: var(--district); stroke-width: 8px; stroke-linejoin: round; }
+.h-far    { fill: var(--bright); font: 850 120px "Archivo", sans-serif; font-stretch: 112%; opacity: 0; transition: opacity 0.4s; }
+.h-ask    { fill: var(--muted); font: 600 26px "Archivo", sans-serif; }
+.ring-bg  { fill: none; stroke: var(--rule); stroke-width: 7; }
+.ring     { fill: none; stroke-width: 7; stroke-linecap: round; }
+.ring.h-weak { stroke: var(--problem); stroke-dasharray: none; } .ring.h-fair { stroke: var(--text); } .ring.h-good { stroke: var(--nature); }
+
+/* Connections between neighbourhoods */
+.l-line   { fill: none; stroke-linecap: round; transition: stroke-width 0.6s; }
+.l-unknown { stroke: var(--faint); stroke-width: 4; stroke-dasharray: 2 14; }
+.l-weak   { stroke: var(--problem); stroke-width: 5; stroke-dasharray: 4 14; }
+.l-fair   { stroke: var(--layer); stroke-width: 9; opacity: 0.6; }
+.l-good   { stroke: var(--layer); stroke-width: 18; }
+
+/* Things in a neighbourhood */
+.t-bench  { fill: none; stroke: var(--furniture); stroke-width: 4; stroke-linecap: round; }
+.t-hub    { fill: var(--ground); stroke: var(--ijs); stroke-width: 4; stroke-linejoin: round; }
+.t-hubdot { fill: var(--ijs); }
+.t-square { fill: var(--district); stroke: var(--accent); stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; }
+.t-event  { fill: var(--accent); }
+.t-busy   { fill: none; stroke: var(--problem); stroke-width: 4; stroke-dasharray: 4 7; }
+.t-raised { fill: none; stroke: var(--routes); stroke-width: 5; }
+.t-label  { fill: var(--muted); font: 600 12px "Archivo", sans-serif; opacity: 0; transition: opacity 0.4s; }
+.t-pulse  { fill: none; stroke: var(--ijs); stroke-width: 3; }
+
+/* Routes: problem streets look normal until you pick a way of moving */
+.pb { stroke: var(--street); stroke-width: 5; stroke-linecap: round; transition: stroke 0.3s; }
+.m-wheel .pb-curb, .m-wheel .pb-steps, .m-skate .pb-rough, .m-skate .pb-steps { stroke: var(--problem); stroke-width: 8; stroke-dasharray: 2 10; }
+.m-wheel .c-minor, .m-skate .c-minor { stroke: var(--routes); stroke-opacity: 0.55; }
+
+/* People and reports */
+.p-person   { fill: var(--text); stroke: var(--ground); stroke-width: 3; }
+.p-explorer { fill: var(--text); stroke: var(--accent); stroke-width: 3; }
+.p-crew     { fill: var(--furniture); stroke: var(--ground); stroke-width: 3; }
+.r-pin  { stroke: var(--ground); stroke-width: 3; }
+.r-mine { stroke: var(--bright); stroke-width: 4; }
+.r-seg  { fill: none; stroke: var(--rule); stroke-width: 5; }
+.r-seg.on { stroke: var(--layer); }
+
+/* Zoom levels. Far: the masterplan. Mid: streets and life. Near: objects with labels. */
+.z-far .lvl-mid, .z-far .lvl-detail { display: none; }
+.z-far .h-wash { opacity: 0.28; }
+.z-far .h-far { opacity: 1; }
+.z-far .h-name, .z-far .h-type, .z-far .ring, .z-far .ring-bg, .z-far .h-ask { display: none; }
+.z-far .l-good { stroke-width: 30; } .z-far .l-fair { stroke-width: 16; } .z-far .l-weak, .z-far .l-unknown { stroke-width: 9; }
+.z-near .t-label { opacity: 1; }
+
+/* "What's planned" open: the places each tool shows up glow */
+@keyframes glow { from { opacity: 0.35; } to { opacity: 1; } }
+.show-plans .t-hub, .show-plans .r-pin, .show-plans .l-green, .show-plans .t-bench, .show-plans .pb, .show-plans .t-raised { animation: glow 0.9s ease-in-out infinite alternate; }
+.show-plans .pb { stroke: var(--routes); stroke-width: 9; }
+
 
 /* ---------- Always-visible intro ---------- */
 .hello {
@@ -154,6 +162,11 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
 /* The theme button: one circle, half dark plum, half light lilac. */
 .theme { position: fixed; z-index: 4; top: 1rem; right: 1rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; padding: 0; cursor: pointer; border: 2px solid var(--faint); background: linear-gradient(135deg, #151222 0 50%, #f1ecfb 50% 100%); }
 .theme:hover { border-color: var(--accent); }
+/* Zoom levels: three chips under the theme button */
+.levels { position: fixed; z-index: 4; top: 3.8rem; right: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; }
+.levels button { font: inherit; font-size: 0.82rem; font-weight: 650; color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; padding: 0.2rem 0.7rem; cursor: pointer; }
+.levels button[aria-pressed="true"] { color: var(--bright); border-color: var(--accent); }
+.card-open .levels { display: none; }
 
 /* ---------- Live feed ---------- */
 .feed { position: fixed; z-index: 3; left: 1rem; bottom: 4.1rem; width: min(25rem, calc(100% - 2rem)); display: flex; flex-direction: column; gap: 0.3rem; pointer-events: none; }
@@ -215,15 +228,30 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
 .list .tag { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
 .list .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--care); transition: width 0.4s; }
 .empty { color: var(--muted); font-size: 0.9rem; }
-/* The roadmap as text: each line drawn in its status style, like the blocks */
-.roadmap-list { margin: 0.4rem 0 1.1rem; }
-.road-tool { margin: 0.7rem 0 0.25rem !important; font-weight: 750; color: var(--bright); }
-.road-items { list-style: none; margin: 0; padding: 0; font-size: 0.92rem; }
-.road-items li { display: grid; grid-template-columns: 2rem 1fr; gap: 0.6rem; align-items: center; padding: 0.15rem 0; }
-.road-items li::before { content: ""; border-top: 4px solid var(--layer); }
-.road-items li.building::before { border-top-style: dashed; }
-.road-items li.planned::before { border-top-style: dotted; }
-.road-items li.planned { color: var(--muted); }
+.road-items.steps { margin-bottom: 0.4rem; }
+.road-items.steps li { align-items: start; } .road-items.steps li::before { margin-top: 0.7rem; }
+.road-where { font-size: 0.82rem; color: var(--muted); margin: 0.1rem 0 0 2.6rem !important; }
+/* A neighbourhood's condition */
+.meter { height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; margin: 0.2rem 0 0.35rem; }
+.meter-fill { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--layer); transition: width 0.6s; }
+.hood-links .list li { grid-template-columns: 1fr auto; }
+/* Designs */
+.design-index { list-style: none; margin: 0.2rem 0 0.9rem; padding: 0; }
+.design-index li + li { margin-top: 0.35rem; }
+.design-link:not(.linkish) { width: 100%; text-align: left; font: inherit; font-weight: 700; color: var(--bright); background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 0.55rem 0.75rem; cursor: pointer; }
+.design-link:not(.linkish):hover { border-color: var(--accent); }
+.scale { display: inline-block; min-width: 3.6rem; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+.example-tag { display: inline-block; font-size: 0.78rem; color: var(--muted); border: 1px dotted var(--faint); border-radius: 999px; padding: 0.05rem 0.6rem; }
+.drawing { display: block; width: 100%; height: auto; background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; margin: 0 0 0.8rem; }
+.ds-ground { fill: none; stroke: var(--muted); stroke-width: 2; }
+.ds-kerb { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 4; }
+.ds-part { fill: none; stroke: var(--layer); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+.ds-patch { fill: var(--layer); fill-opacity: 0.25; stroke: var(--layer); stroke-width: 2.5; }
+.ds-stitch { fill: none; stroke: var(--bright); stroke-width: 2; stroke-dasharray: 5 5; }
+.ds-dim { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+.ds-text { fill: var(--muted); font: 600 11px "Archivo", sans-serif; }
+.sheet-h { margin: 0.9rem 0 0.2rem !important; font-weight: 750; color: var(--bright); font-size: 0.95rem; }
+.small-list { margin: 0 0 0.6rem; padding-left: 1.2rem; font-size: 0.95rem; }
 
 /* ---------- Chart ---------- */
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -253,8 +281,10 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
   .feed { display: none; }
   .places { left: 0.6rem; right: 0; bottom: 0.6rem; }
   .report-form { width: calc(100% - 1.2rem); }
+  .levels { top: auto; bottom: 3.6rem; right: 0.6rem; flex-direction: row; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tooltip, .feed p { transition: none; }
+  .show-plans * { animation: none !important; }
 }

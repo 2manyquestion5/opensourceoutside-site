@@ -21,52 +21,65 @@ change can make the small problems go away.
 
 ## Who visits, and where they go
 
-| Visitor | Wants | Place on the map |
+| Visitor | Wants | Where |
 |---|---|---|
-| Residents, contributors | Get involved, see what happens | The square (events), reports anywhere |
-| Councils, companies | Work with us | The town hall |
-| Developers, makers | Build with us | What's planned (roadmap plots, ideas) |
+| Residents, contributors | Get involved | Squares (events), reports anywhere |
+| Councils, companies | Work with us | "Work with us" |
+| Developers, makers | Build with us | Designs, What's planned |
 
-## How the site works
+## How the site works (version 3: Neighbourhoods)
 
-- **One endless city.** Drag forever; it wraps in every direction.
-- **One loop road with five districts**, one per step and tool:
-  Notice (reports), Share (ijs), Understand (Nature network, Routes),
-  Plan (Maintenance planning), Fix (repairs, open street furniture).
-- **Alive, never decorative.** The city runs by itself: reports appear,
-  travel the loop and get fixed, things wear out. Every movement is the real
-  process. Calm enough to leave on a screen. Reduced-motion settings are
-  respected.
-- **One thing in focus.** Click or zoom into a district: its card opens and
-  the rest stays quiet.
-- **First action:** "Follow a report" walks one report around the loop.
-- **Visitors add reports** by clicking the map and watch them travel.
-  In the prototype they stay in the visitor's browser.
+- **An endless world of neighbourhoods.** The world is a grid of cells, one
+  neighbourhood per cell. Each is generated from its own seed: its kind
+  (old centre, river quarter, garden suburb, park edge, workshop strip, new
+  district), name, streets and things. Every one is different, and the same
+  on every visit. Nothing repeats.
+- **Places, the process and the products are separate.**
+  - Places are the neighbourhoods.
+  - The process is the loop (Notice, Share, Understand, Plan, Fix). It runs
+    inside every neighbourhood. Each report carries a ring of five parts
+    that fill in as it goes. "How it works" explains it once.
+  - Products are things and layers in the world, not districts: reports
+    are the pins, ijs is the hub in every neighbourhood, Routes colours the
+    streets, the Nature network is the green corridors, open designs are
+    the benches and redesigned crossings.
+- **Connections between neighbourhoods** (roads, footpaths, green corridors)
+  have a condition, like the neighbourhoods themselves. Reports about them
+  get fixed and they visibly improve: thin and rose when weak, thick and
+  solid when good. Wear slowly pulls everything down again.
+- **Three zoom levels, one world.** Far: the masterplan (neighbourhoods
+  coloured by condition, and the network between them). Middle: a
+  neighbourhood with its streets, people and reports. Near: objects with
+  labels, which open their design sheets.
+- **Growth.** Five neighbourhoods are mapped at the start. Residents walk to
+  neighbouring ones; walking into an unmapped one maps it. A visitor's area
+  is remembered in their browser. "Start fresh" resets it.
+- **Data first.** Every report is a record (what, where, when it reached each
+  step). Every chart and condition is calculated from records, so real data
+  can replace the examples later.
+- **People are the puzzle pieces.** One notices, the hub shares and plans,
+  a crew walks out from the hub and fixes. You never know where anyone
+  will go next. All people and reports are labelled as examples.
+- **The roadmap lives in the world.** "What's planned" lists each tool, says
+  where it shows up in the world, and makes those places glow while open.
+- **Randomness in the content, never in the structure.** Neighbourhoods and
+  events vary; the loop, the colours and the status rules don't.
+- **Small live graphics everywhere, nothing overdone.** Condition rings next
+  to names, pulses at hubs, report rings, the stream chart and queue in
+  "How it works", the Routes chart in each neighbourhood.
 
-### Added in version 2
+## Open designs
 
-- **Data first.** Every report is a record (what, where, and when it reached
-  each step). The map, the districts and every chart are calculated from
-  those records, so real data (from ijs or a council's open data) can
-  replace the simulated records later without redrawing anything.
-- **The map grows from what people record.** It starts as a small core and
-  spreads outward as people notice things and explore. Unrecorded ground
-  is shown as unmapped, not hidden. A visitor's city is remembered in their
-  browser and keeps growing on every visit. "Start fresh" resets it.
-- **People are the puzzle pieces.** Residents wander with no fixed start or
-  end. One notices something, the report travels the loop, someone else
-  plans it, a crew walks out to fix it. Explorers map new ground.
-  All people and reports are clearly marked as examples.
-- **The roadmap is part of the city.** Planned features are plots at the edge
-  of the district they belong to (solid built, dashed being built, dotted
-  planned). "What's planned" highlights them and lists them. There is no
-  separate roadmap box.
-- **Randomness in the content, never in the structure.** When, where and how
-  fast things happen varies; the loop order, colours and places stay fixed.
-- **Small live graphics everywhere, nothing overdone.** Each district's
-  drawing is a live chart: Notice a sparkline, Share pulses, Understand an
-  accessibility ring, Plan a queue that reorders, Fix a timeline of fixes.
-  Cards add one moving chart where it helps.
+One format for every design, at every scale (city, street, object, person):
+what it's for, a drawing, what you need, how to make it, how to change it,
+who may use it (licence), and its status. Designs appear where they are
+used in the world, and "Designs" lists them all.
+
+Placeholders for now, labelled as examples:
+- Street: the raised crossing (also what a busy crossing becomes after it
+  breaks three times).
+- Object: the bench.
+- Person: patch a second-hand jacket, a workshop lesson on the squares.
 
 ## The look
 
@@ -74,32 +87,32 @@ change can make the small problems go away.
 - One round, half-dark half-light theme button, no text.
 - Each tool has a colour: nature mint, routes butter, maintenance peach,
   ijs teal, furniture orchid, brand lavender, problems rose.
-- **Line style is status, everywhere:** solid = works now,
+- **Line style is status in cards and the roadmap:** solid = works now,
   dashed = being built, dotted = planned.
+- **Condition in the world:** rose and dotted = needs work, muted = fair,
+  mint or the tool's colour and solid = good.
 - Archivo, wide for headings, normal for reading. No external requests.
 - Professional first, play second. Plain, friendly words; no "we give".
 
-## Version 1 (this build): a taste of everything
+## History
 
-- The endless city, loop road, five districts, ambient reports.
-- Sentence, "Follow a report", district cards.
-- One full try-it: Understand (walking / wheelchair / skateboard), with a chart.
-- One corner that keeps breaking and gets redesigned (the philosophy, shown).
-- The square with one clearly marked example event (a learn-to-fix clean-up).
-- The town hall: working with us, and the email address.
-- The build: the roadmap as a construction site on the map, plus an ideas yard
-  (replaced in version 2 by roadmap plots inside the districts).
-- "Your impact": how many of your reports were added and fixed.
+- Version 1: one city, a loop road with five districts, one try-it, the
+  square, the town hall, a construction-site roadmap.
+- Version 2: the city grows and is remembered, people as puzzle pieces,
+  roadmap plots inside districts, small live graphics.
+- Version 3: the five districts and the repeated tile are gone. Generated
+  neighbourhoods, connections that improve, three zoom levels, open designs.
 
 ## Later rounds (grow, don't replace)
 
-1. Try-its for the other four districts.
-2. Real events and workshops (clean-ups, planning walks, learn to fix),
-   run together with councils where public infrastructure is involved.
-3. The redesign branch as a full part of the Plan tool.
-4. The world as the outermost zoom level.
-5. The game layer: verified contributions unlock cosmetic things
-   (map themes, pin styles). Needs a backend (ijs / Forgejo).
+1. Your own neighbourhood: claim an empty one at the edge, name it, and place
+   designs from the library.
+2. Real designs replacing the placeholders, and more of them.
+3. Real events and workshops, run together with councils where public
+   infrastructure is involved.
+4. Real data in one neighbourhood (from ijs or a council's open data).
+5. The game layer: verified contributions unlock cosmetic things. Needs a
+   backend (ijs / Forgejo).
 6. A design system recording all of the above for every product.
 
 ## Honesty rules

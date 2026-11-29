@@ -1,17 +1,18 @@
 <!DOCTYPE html>
 <!--
-  Open Source Outside: version 2 of the city. See PLAN.md for the decisions.
+  Open Source Outside: version 3 of the city, "Neighbourhoods". See PLAN.md.
 
-  One endless city that grows from what people record. A loop road connects
-  five districts, one for each step our tools take together: Notice, Share,
-  Understand, Plan, Fix. People wander the city: one notices something, the
-  report travels the loop, someone plans it, a crew walks out and fixes it.
-  Your city is remembered in your browser and keeps growing.
+  An endless world of neighbourhoods. Every one is generated from its own
+  number (a "seed"), so each is different but stays the same every visit.
+  Connections run between them. People notice things, the loop (Notice,
+  Share, Understand, Plan, Fix) runs inside every neighbourhood, and fixes
+  make neighbourhoods and their connections better. Zoom out for the
+  masterplan, zoom in to see how things are made.
 
   Files:
   - index.html (this file): structure and all fixed text, one <article> per card.
   - style.css: the look (Purple Mist, dark and light).
-  - script.js: the city, the movement, and everything you can do.
+  - script.js: the world, the movement, and everything you can do.
 
   Names: tags and attributes (<article>, <button>, hidden, aria-*) are
   standard HTML. Every class/id value and data-* attribute is a name we chose.
@@ -28,8 +29,8 @@
 </head>
 <body>
 
-  <!-- ===== The city ===== -->
-  <main class="map" tabindex="0" aria-label="The city. Drag to move, scroll to zoom, click a district to open it, click anywhere else to add a report.">
+  <!-- ===== The world ===== -->
+  <main class="map" tabindex="0" aria-label="A world of neighbourhoods. Drag to move, scroll to zoom, click a neighbourhood's name to open it, click inside a neighbourhood to add a report.">
     <svg class="map-svg" aria-hidden="true"></svg>
   </main>
 
@@ -46,46 +47,37 @@
 
   <button class="theme" type="button" aria-label="Switch between dark and light"></button>
 
-  <!-- ===== Live feed: what's happening in the city right now ===== -->
-  <div class="feed" aria-live="polite" aria-label="What's happening in the city"></div>
+  <!-- ===== Zoom levels: the same world at three scales ===== -->
+  <div class="levels" role="group" aria-label="Zoom level">
+    <button type="button" data-level="far" aria-pressed="false">Masterplan</button>
+    <button type="button" data-level="mid" aria-pressed="true">Neighbourhood</button>
+    <button type="button" data-level="near" aria-pressed="false">Objects</button>
+  </div>
 
-  <!-- ===== Every place, to jump straight there ===== -->
-  <nav class="places" aria-label="Places in the city"></nav>
+  <!-- ===== Live feed: what's happening right now ===== -->
+  <div class="feed" aria-live="polite" aria-label="What's happening"></div>
 
-  <!-- ===== The cards. One per place; script.js opens the right one. =====
-       data-x / data-y: where the place is in the city (2400 by 1600).
+  <!-- ===== Shortcuts. script.js adds the buttons. ===== -->
+  <nav class="places" aria-label="Shortcuts"></nav>
+
+  <!-- ===== The cards. script.js opens the right one. =====
        data-layer: its colour. data-status: now, next or later (solid,
        dashed or dotted line under the title). -->
   <aside class="card" aria-live="polite" hidden>
     <button class="close" type="button">Close</button>
 
-    <article class="place" id="notice" data-title="Notice" data-layer="brand" data-status="next" hidden>
-      <p class="kicker">Step 1 of the loop: community reports</p>
-      <h2>Notice</h2><span class="mark" aria-hidden="true"></span>
-      <p class="lead">Everything starts with someone noticing something. A broken lamp, a dangerous crossing, birds nesting in a hedge.</p>
-      <p>Click anywhere in the city to add your own report, then watch it travel the loop road.</p>
+    <!-- One card for every neighbourhood: script.js fills it in. -->
+    <article class="place" id="hood" data-title="Neighbourhood" data-layer="brand" data-status="now" hidden>
+      <p class="kicker hood-kicker"></p>
+      <h2 class="hood-name"></h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead hood-lead"></p>
+      <div class="meter"><span class="meter-fill"></span></div>
+      <p class="small hood-meter-text"></p>
+      <ul class="list hood-facts"></ul>
+      <p class="road-tool">Connections</p>
+      <div class="hood-links"></div>
       <div class="try">
-        <p class="try-title">Where every report is right now</p>
-        <div class="chart" data-chart="stream"></div>
-        <p class="example">Live, from this city's records. Example data.</p>
-      </div>
-      <p class="flow">Next on the loop: <b>Share</b>.</p>
-    </article>
-
-    <article class="place" id="share" data-title="Share" data-layer="ijs" data-status="next" hidden>
-      <p class="kicker">Step 2 of the loop: ijs</p>
-      <h2>Share</h2><span class="mark" aria-hidden="true"></span>
-      <p class="lead">Reports are kept on the neighbourhood's own server, not on someone else's platform. The people who live there decide who sees what.</p>
-      <p>ijs is a small server for a home, a street, a club or a library.</p>
-      <p class="flow">Next on the loop: <b>Understand</b>.</p>
-    </article>
-
-    <article class="place" id="understand" data-title="Understand" data-layer="nature" data-status="now" hidden>
-      <p class="kicker">Step 3 of the loop: Routes and the Nature network</p>
-      <h2>Understand</h2><span class="mark" aria-hidden="true"></span>
-      <p class="lead">Reports become data. A street that's fine to walk can be a dead end in a wheelchair, and a green space only works for wildlife if animals can reach the next one.</p>
-      <div class="try">
-        <p class="try-title" id="mode-label">Try it: show this district's streets for</p>
+        <p class="try-title" id="mode-label">Try it: show the streets here for</p>
         <div class="choice" role="group" aria-labelledby="mode-label">
           <button type="button" data-mode="walk" aria-pressed="true">Walking</button>
           <button type="button" data-mode="wheel" aria-pressed="false">Wheelchair</button>
@@ -93,36 +85,125 @@
         </div>
         <div class="chart" data-chart="routes"></div>
         <p class="readout" data-out="routes"></p>
-        <p class="example">Example data</p>
+        <p class="example">Routes, with example data. Works in every neighbourhood.</p>
       </div>
-      <p class="flow">Next on the loop: <b>Plan</b>.</p>
+      <p class="example">An example neighbourhood, generated. Real places come with real data.</p>
     </article>
 
-    <article class="place" id="plan" data-title="Plan" data-layer="care" data-status="later" hidden>
-      <p class="kicker">Step 4 of the loop: Maintenance planning</p>
-      <h2>Plan</h2><span class="mark" aria-hidden="true"></span>
-      <p class="lead">There's never budget for everything at once. The most dangerous and most used things go first.</p>
-      <p>And when the same spot keeps breaking, the answer isn't another repair. If something needs that much maintenance, it was badly designed, so it gets redesigned.</p>
+    <article class="place" id="how" data-title="How it works" data-layer="brand" data-status="now" hidden>
+      <p class="kicker">The loop, in every neighbourhood</p>
+      <h2>How it works</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Every neighbourhood runs the same loop. Someone notices something, and it gets shared, understood, planned and fixed. Then it gets noticed again, because places never stop changing.</p>
+      <p>Each report carries a small ring with five parts, one for each step. Our tools each do one step:</p>
+      <ul class="road-items steps">
+        <li class="building" data-layer="brand"><span><b>Notice</b>: Community reports, the pins on the map</span></li>
+        <li class="building" data-layer="ijs"><span><b>Share</b>: ijs, the server in each neighbourhood's hub</span></li>
+        <li data-layer="nature"><span><b>Understand</b>: Routes and the Nature network, the street colours and green corridors</span></li>
+        <li class="planned" data-layer="care"><span><b>Plan</b>: Maintenance planning, most urgent first</span></li>
+        <li class="planned" data-layer="furniture"><span><b>Fix</b>: crews, and open designs anyone can build</span></li>
+      </ul>
+      <p class="small">Solid is built, dashed is being built, dotted is planned.</p>
+      <p>When the same spot keeps breaking, the answer isn't another repair. If something needs that much maintenance, it was badly designed, so it gets redesigned.</p>
+      <div class="try">
+        <p class="try-title">Where every report is right now</p>
+        <div class="chart" data-chart="stream"></div>
+        <p class="example">Live, from your area's records. Example data.</p>
+      </div>
       <div class="try">
         <p class="try-title">Waiting to be planned, most urgent first</p>
         <div data-out="queue"></div>
       </div>
-      <p class="flow">Next on the loop: <b>Fix</b>.</p>
-    </article>
-
-    <article class="place" id="fix" data-title="Fix" data-layer="furniture" data-status="later" hidden>
-      <p class="kicker">Step 5 of the loop: repairs and open street furniture</p>
-      <h2>Fix</h2><span class="mark" aria-hidden="true"></span>
-      <p class="lead">Repairs, ramps, planting, and benches, bins and lamps with open plans that any local workshop can build and fix.</p>
-      <p>Every fix changes the city, and the place gets noticed again. The loop never ends, because the city never stops changing.</p>
       <div class="try">
         <p class="try-title">Fixed lately</p>
         <div data-out="fixed"></div>
       </div>
-      <p class="flow">Next on the loop: back to <b>Notice</b>.</p>
     </article>
 
-    <article class="place" id="square" data-title="The square" data-layer="brand" data-status="later" hidden>
+    <article class="place" id="designs" data-title="Designs" data-layer="furniture" data-status="next" hidden>
+      <p class="kicker">Open designs</p>
+      <h2>Designs</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">How things in the street are made, open for anyone to build, change and repair. From a whole street down to the jacket you wear on it.</p>
+      <p>Every design answers the same questions: what it's for, what it looks like, what you need, how to make it, how to change it, and who may use it.</p>
+      <ul class="design-index">
+        <li><button class="design-link" type="button" data-open="design-crossing"><span class="scale">Street</span> Raised crossing</button></li>
+        <li><button class="design-link" type="button" data-open="design-bench"><span class="scale">Object</span> Bench</button></li>
+        <li><button class="design-link" type="button" data-open="design-patch"><span class="scale">Person</span> Patch a jacket</button></li>
+      </ul>
+      <p class="small">You'll find them in the world too: zoom in and click a bench, a redesigned crossing or a square.</p>
+      <p class="example">Example designs, to show the format. Real ones are coming.</p>
+    </article>
+
+    <article class="place sheet" id="design-crossing" data-title="Raised crossing" data-layer="routes" data-status="later" hidden>
+      <p class="kicker">Design · Street scale</p>
+      <h2>Raised crossing</h2><span class="mark" aria-hidden="true"></span>
+      <p class="example-tag">Example design</p>
+      <svg class="drawing" viewBox="0 0 320 150" role="img" aria-label="Side view: the road rises on two gentle ramps to pavement level, so the crossing is flat.">
+        <path class="ds-ground" d="M10 110 H70 L100 80 H220 L250 110 H310"/>
+        <path class="ds-kerb" d="M10 80 H40 M280 80 H310"/>
+        <path class="ds-part" d="M100 80 H220"/>
+        <path class="ds-dim" d="M70 125 H100 M220 125 H250 M100 62 H220"/>
+        <text class="ds-text" x="85" y="142" text-anchor="middle">ramp</text>
+        <text class="ds-text" x="160" y="56" text-anchor="middle">flat, at pavement height</text>
+        <text class="ds-text" x="235" y="142" text-anchor="middle">ramp</text>
+      </svg>
+      <p class="sheet-h">What it's for</p>
+      <p>A crossing where the road comes up to the pavement instead of the other way round. Cars slow down, and wheelchairs, prams and skateboards cross flat. It's the fix for a crossing that keeps breaking.</p>
+      <p class="sheet-h">What you need</p>
+      <ul class="small-list"><li>Ramp units on both sides</li><li>Paving at pavement height</li><li>Tactile tiles at both kerbs</li><li>A drain on the uphill side</li></ul>
+      <p class="sheet-h">How to make it</p>
+      <ol class="small-list"><li>Count who crosses and when.</li><li>Plan the water first: where does the rain go now?</li><li>Break out, lay the ramps, then the flat top.</li><li>Tactile tiles last, lined up with the kerbs.</li></ol>
+      <p class="sheet-h">How to change it</p>
+      <p>Gentler ramps on bus routes. Wider for school streets. Add a planter to narrow the road.</p>
+      <p class="sheet-h">Who may use it</p>
+      <p>Anyone. Example licence: CC BY-SA 4.0, so changes stay open too.</p>
+    </article>
+
+    <article class="place sheet" id="design-bench" data-title="Bench" data-layer="furniture" data-status="later" hidden>
+      <p class="kicker">Design · Object scale</p>
+      <h2>Bench</h2><span class="mark" aria-hidden="true"></span>
+      <p class="example-tag">Example design</p>
+      <svg class="drawing" viewBox="0 0 320 150" role="img" aria-label="Side view of a bench: two frames, a seat of slats and a backrest.">
+        <path class="ds-ground" d="M10 130 H310"/>
+        <path class="ds-part" d="M70 130 V80 M250 130 V80 M60 80 H260 M70 80 L80 30 M250 80 L240 30 M80 34 H240 M78 50 H242"/>
+        <path class="ds-dim" d="M60 95 H260 M285 80 V130"/>
+        <text class="ds-text" x="160" y="110" text-anchor="middle">5 slats, reused wood</text>
+        <text class="ds-text" x="292" y="108">45</text>
+      </svg>
+      <p class="sheet-h">What it's for</p>
+      <p>A place to rest every few hundred metres, so people who need a break can still walk the street.</p>
+      <p class="sheet-h">What you need</p>
+      <ul class="small-list"><li>Two steel frames</li><li>Seven slats (reused hardwood works)</li><li>Bolts that one spanner fits</li><li>Anchors for the ground</li></ul>
+      <p class="sheet-h">How to make it</p>
+      <ol class="small-list"><li>Cut the slats to length.</li><li>Bolt them to the frames.</li><li>Anchor it where people already stop.</li></ol>
+      <p class="sheet-h">How to change it</p>
+      <p>Longer or shorter. Add armrests: they help people stand up. Swap one broken slat, not the whole bench.</p>
+      <p class="sheet-h">Who may use it</p>
+      <p>Anyone. Example licence: CERN-OHL-S, an open hardware licence.</p>
+    </article>
+
+    <article class="place sheet" id="design-patch" data-title="Patch a jacket" data-layer="brand" data-status="later" hidden>
+      <p class="kicker">Lesson · Person scale</p>
+      <h2>Patch a jacket</h2><span class="mark" aria-hidden="true"></span>
+      <p class="example-tag">Example lesson</p>
+      <svg class="drawing" viewBox="0 0 320 150" role="img" aria-label="A jacket sleeve with a patch over the elbow, sewn with visible running stitches.">
+        <path class="ds-part" d="M40 30 L130 20 L280 60 L270 120 L120 110 L30 90 Z"/>
+        <rect class="ds-patch" x="150" y="50" width="70" height="50" rx="8"/>
+        <path class="ds-stitch" d="M156 56 H214 M156 66 H214 M156 76 H214 M156 86 H214 M156 94 H214"/>
+        <text class="ds-text" x="185" y="135" text-anchor="middle">patch 2 cm bigger than the hole</text>
+      </svg>
+      <p class="sheet-h">What it's for</p>
+      <p>Making a second-hand jacket last longer, and look like yours. Same idea as the street: repair it, change it, keep using it.</p>
+      <p class="sheet-h">What you need</p>
+      <ul class="small-list"><li>A piece of sturdy fabric</li><li>Thick thread in a colour you like</li><li>A needle and pins</li></ul>
+      <p class="sheet-h">How to make it</p>
+      <ol class="small-list"><li>Cut the patch 2 cm bigger than the hole all round.</li><li>Pin it on, inside or outside.</li><li>Rows of running stitch across it.</li><li>Knot on the inside.</li></ol>
+      <p class="sheet-h">How to change it</p>
+      <p>Any shape. Hidden stitches or loud ones. One patch, or a sleeve full of them.</p>
+      <p class="sheet-h">Who may use it</p>
+      <p>Anyone. Example licence: CC BY-SA 4.0. Learn it at a workshop on a square.</p>
+    </article>
+
+    <article class="place" id="square" data-title="A square" data-layer="brand" data-status="later" hidden>
       <p class="kicker">Events</p>
       <h2>The square</h2><span class="mark" aria-hidden="true"></span>
       <p class="lead">Places get looked after best when people do it together.</p>
@@ -131,10 +212,15 @@
         <p class="event-title">Leaf clean-up, and learn to clear a drain</p>
         <p>Rake, bag and clear the drains before the winter rain, and learn how to keep them clear yourself.</p>
       </div>
+      <div class="event">
+        <p class="event-tag">Example workshop</p>
+        <p class="event-title">Patch a second-hand jacket</p>
+        <p><button class="linkish design-link" type="button" data-open="design-patch">See the lesson</button></p>
+      </div>
       <p>Clean-ups, planning walks and learn-to-fix workshops are coming. Want one in your neighbourhood? <a class="mail" href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a></p>
     </article>
 
-    <article class="place" id="townhall" data-title="Town hall" data-layer="brand" data-status="now" hidden>
+    <article class="place" id="townhall" data-title="Work with us" data-layer="brand" data-status="now" hidden>
       <p class="kicker">Councils and companies</p>
       <h2>Work with us</h2><span class="mark" aria-hidden="true"></span>
       <p class="lead">We help councils, organisations and neighbourhoods put these tools to work on their own places, and turn what people notice into decisions that hold up.</p>
@@ -146,11 +232,11 @@
     <article class="place" id="planned" data-title="What's planned" data-layer="brand" data-status="next" hidden>
       <p class="kicker">The roadmap</p>
       <h2>What's planned</h2><span class="mark" aria-hidden="true"></span>
-      <p class="lead">The city grows in two ways: from what people record, and from what we build. The plots at the edge of each district are our roadmap.</p>
-      <p>Solid plots are built, dashed are being built, dotted are planned. They're lit up on the map while this card is open. No dates, because they move.</p>
+      <p class="lead">Each tool shows up somewhere in the world. While this card is open, those places glow on the map.</p>
+      <p>Solid is built, dashed is being built, dotted is planned. No dates, because they move.</p>
       <div class="roadmap-list"></div>
       <form class="idea-form">
-        <label for="idea-text"><b>Add an idea</b>: it becomes a dotted plot by the square</label>
+        <label for="idea-text"><b>Add an idea</b></label>
         <div class="idea-row">
           <input id="idea-text" type="text" maxlength="60" placeholder="A map of quiet places to sit" autocomplete="off">
           <button class="btn btn-main" type="submit">Add</button>
@@ -161,7 +247,7 @@
 
     <!-- Filled by script.js while you follow a report. -->
     <article class="place" id="following" data-title="Following a report" data-layer="brand" data-status="now" hidden>
-      <p class="kicker">Following a report</p>
+      <p class="kicker follow-where">Following a report</p>
       <h2 class="follow-title"></h2><span class="mark" aria-hidden="true"></span>
       <ol class="follow-steps"></ol>
       <p class="example">Example people and reports.</p>
@@ -187,7 +273,7 @@
   </form>
 
   <div class="tooltip" role="status"></div>
-  <noscript><p class="noscript">This site is a city you explore, so it needs JavaScript. You can reach us at hello@opensourceoutside.org.</p></noscript>
+  <noscript><p class="noscript">This site is a world you explore, so it needs JavaScript. You can reach us at hello@opensourceoutside.org.</p></noscript>
   <script src="script.js"></script>
 </body>
 </html>
