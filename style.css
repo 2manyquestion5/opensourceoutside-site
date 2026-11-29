@@ -1,329 +1,167 @@
-/*
-  Open Source Outside: the look. See PLAN.md, "The look".
-
-  Purple Mist (the homestead's base16 scheme), dark by default, with a light
-  version. Each tool has a colour, and line style is status everywhere:
-  solid = works now, dashed = being built, dotted = planned.
-
-  Names: "--" variables and "." classes are ours; the rest is standard CSS.
-*/
-
-@font-face {
-  font-family: "Archivo";
-  src: url("fonts/archivo.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-}
-
-/* ---------- Colours: dark ---------- */
 :root {
-  color-scheme: dark;
-  --ground: #151222;  --panel: #1d182b;  --rule: #2b243f;  --faint: #514774;
-  --muted: #8476ac;   --text: #d4cbea;   --bright: #f1ecfb; --accent: #b893f3;
-  --problem: #f6728a;
-  --nature: #89e18a;  --routes: #f5dd86; --care: #f8955f;  --ijs: #72d9ef; --furniture: #f38fc8;
-  --street: #241e36;  --street-major: #2f2747; --loop: #3c3360; --water: #1d2145; --park: #1b2b24;
-  --district: #1a1529;
-}
-/* ---------- Colours: light (two blocks, same values: system setting, or the button) ---------- */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --ground: #ddd4ee;  --panel: #f4f0fb;  --rule: #c6b9e0;  --faint: #9f90c6;
-  --muted: #5f5385;   --text: #2b243f;   --bright: #151222; --accent: #6c48b5;
-  --problem: #c93a58;
-  --nature: #2f9147;  --routes: #9a7800; --care: #c75a1c;  --ijs: #13819c; --furniture: #b23b84;
-  --street: #cdc2e6;  --street-major: #bcaedd; --loop: #a897d4; --water: #bcc3ec; --park: #cbe0c8;
-  --district: #e6dff4;
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --ground: #ddd4ee;  --panel: #f4f0fb;  --rule: #c6b9e0;  --faint: #9f90c6;
-    --muted: #5f5385;   --text: #2b243f;   --bright: #151222; --accent: #6c48b5;
-    --problem: #c93a58;
-    --nature: #2f9147;  --routes: #9a7800; --care: #c75a1c;  --ijs: #13819c; --furniture: #b23b84;
-    --street: #cdc2e6;  --street-major: #bcaedd; --loop: #a897d4; --water: #bcc3ec; --park: #cbe0c8;
-    --district: #e6dff4;
-  }
+    --bg-color: #f7f9fc;
+    --card-bg: #ffffff;
+    --text-color: #2d3748;
+    --primary: #319795;
+    --primary-hover: #2c7a7b;
+    --border: #e2e8f0;
+    --healthy: #48bb78;
+    --needs-care: #ecc94b;
+    --upgrading: #4fd1c5;
 }
 
-/* Each place's colour */
-[data-layer="brand"]     { --layer: var(--accent); }
-[data-layer="nature"]    { --layer: var(--nature); }
-[data-layer="routes"]    { --layer: var(--routes); }
-[data-layer="care"]      { --layer: var(--care); }
-[data-layer="ijs"]       { --layer: var(--ijs); }
-[data-layer="furniture"] { --layer: var(--furniture); }
-
-*, *::before, *::after { box-sizing: border-box; }
-html, body { height: 100%; }
-body { margin: 0; overflow: hidden; background: var(--ground); color: var(--text); font-family: "Archivo", system-ui, sans-serif; font-size: 1.0625rem; line-height: 1.55; }
-a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-
-.btn { font: inherit; font-weight: 650; font-size: 0.95rem; color: var(--text); background: var(--panel); border: 1px solid var(--faint); border-radius: 999px; padding: 0.45rem 1rem; cursor: pointer; }
-.btn:hover { border-color: var(--accent); color: var(--bright); }
-.btn-main { background: var(--accent); border-color: var(--accent); color: var(--ground); }
-.btn-main:hover { color: var(--ground); filter: brightness(1.08); }
-
-/* ---------- The city ---------- */
-.map { position: fixed; inset: 0; cursor: grab; touch-action: none; }
-.map.dragging { cursor: grabbing; }
-.map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-
-/* ---------- The world ----------
-   Sizes are in world units: at the middle zoom level, 1 unit is about half a
-   screen pixel. Classes on the <svg> (z-far, z-mid, z-near) switch what shows. */
-.c-open   { fill: url(#open); }                                  /* land between neighbourhoods */
-.c-minor  { stroke: var(--street); stroke-width: 5; fill: none; stroke-linecap: round; }
-.c-major  { stroke: var(--street-major); stroke-width: 12; fill: none; stroke-linecap: round; }
-.c-water  { stroke: var(--water); stroke-width: 70; fill: none; stroke-linecap: round; }
-.c-park   { fill: var(--park); }
-.c-tree   { fill: var(--nature); fill-opacity: 0.5; }
-
-/* A neighbourhood's outline: its colour is its condition */
-.h-land   { fill: var(--district); stroke-width: 4; }
-.h-weak   { stroke: var(--problem); stroke-dasharray: 3 12; stroke-linecap: round; }
-.h-fair   { stroke: var(--faint); }
-.h-good   { stroke: var(--nature); }
-.h-unknown { fill: url(#open); stroke: var(--faint); stroke-width: 3; stroke-dasharray: 3 14; stroke-linecap: round; opacity: 0.8; }
-.h-wash   { opacity: 0; transition: opacity 0.4s; }               /* the masterplan colour, zoomed out */
-.h-wash.h-weak { fill: var(--problem); } .h-wash.h-fair { fill: var(--faint); } .h-wash.h-good { fill: var(--nature); }
-.h-wash { stroke: var(--ground); stroke-width: 14; stroke-dasharray: none; }
-.h-name   { fill: var(--bright); font: 800 46px "Archivo", sans-serif; font-stretch: 112%; letter-spacing: -0.5px; }
-.h-type   { fill: var(--muted); font: 600 22px "Archivo", sans-serif; }
-.h-name, .h-type, .h-far, .t-label { paint-order: stroke; stroke: var(--district); stroke-width: 8px; stroke-linejoin: round; }
-.h-far    { fill: var(--bright); font: 850 120px "Archivo", sans-serif; font-stretch: 112%; opacity: 0; transition: opacity 0.4s; }
-.h-ask    { fill: var(--muted); font: 600 26px "Archivo", sans-serif; }
-.ring-bg  { fill: none; stroke: var(--rule); stroke-width: 7; }
-.ring     { fill: none; stroke-width: 7; stroke-linecap: round; }
-.ring.h-weak { stroke: var(--problem); stroke-dasharray: none; } .ring.h-fair { stroke: var(--text); } .ring.h-good { stroke: var(--nature); }
-
-/* Connections between neighbourhoods */
-.l-line   { fill: none; stroke-linecap: round; transition: stroke-width 0.6s; }
-.l-unknown { stroke: var(--faint); stroke-width: 4; stroke-dasharray: 2 14; }
-.l-weak   { stroke: var(--problem); stroke-width: 5; stroke-dasharray: 4 14; }
-.l-fair   { stroke: var(--layer); stroke-width: 9; opacity: 0.6; }
-.l-good   { stroke: var(--layer); stroke-width: 18; }
-
-/* Things in a neighbourhood */
-.t-bench  { fill: none; stroke: var(--furniture); stroke-width: 4; stroke-linecap: round; }
-.t-hub    { fill: var(--ground); stroke: var(--ijs); stroke-width: 4; stroke-linejoin: round; }
-.t-hubdot { fill: var(--ijs); }
-.t-square { fill: var(--district); stroke: var(--accent); stroke-width: 4; stroke-dasharray: 2 10; stroke-linecap: round; }
-.t-event  { fill: var(--accent); }
-.t-busy   { fill: none; stroke: var(--problem); stroke-width: 4; stroke-dasharray: 4 7; }
-.t-raised { fill: none; stroke: var(--routes); stroke-width: 5; }
-.t-label  { fill: var(--muted); font: 600 12px "Archivo", sans-serif; opacity: 0; transition: opacity 0.4s; }
-.t-pulse  { fill: none; stroke: var(--ijs); stroke-width: 3; }
-
-/* Routes: problem streets look normal until you pick a way of moving */
-.pb { stroke: var(--street); stroke-width: 5; stroke-linecap: round; transition: stroke 0.3s; }
-.m-wheel .pb-curb, .m-wheel .pb-steps, .m-skate .pb-rough, .m-skate .pb-steps { stroke: var(--problem); stroke-width: 8; stroke-dasharray: 2 10; }
-.m-wheel .c-minor, .m-skate .c-minor { stroke: var(--routes); stroke-opacity: 0.55; }
-
-/* People and reports */
-.p-person   { fill: var(--text); stroke: var(--ground); stroke-width: 3; }
-.p-explorer { fill: var(--text); stroke: var(--accent); stroke-width: 3; }
-.p-crew     { fill: var(--furniture); stroke: var(--ground); stroke-width: 3; }
-.r-pin  { stroke: var(--ground); stroke-width: 3; }
-.r-mine { stroke: var(--bright); stroke-width: 4; }
-.r-seg  { fill: none; stroke: var(--rule); stroke-width: 5; }
-.r-seg.on { stroke: var(--layer); }
-
-/* The city: quarters that touch, a town hall, a café */
-.q-edge   { fill: none; stroke: var(--faint); stroke-width: 3; stroke-dasharray: 2 10; stroke-linecap: round; opacity: 0.7; }
-.q-name   { fill: var(--bright); font: 800 34px "Archivo", sans-serif; font-stretch: 112%; }
-.v-name   { fill: var(--bright); font: 800 30px "Archivo", sans-serif; font-stretch: 112%; }
-.city-far { fill: var(--bright); font: 900 210px "Archivo", sans-serif; font-stretch: 125%; opacity: 0; transition: opacity 0.4s; }
-.t-hall   { fill: var(--district); stroke: var(--accent); stroke-width: 4; stroke-linejoin: round; }
-.t-cafe   { fill: var(--care); }
-.t-steam  { fill: none; stroke: var(--care); stroke-width: 3; stroke-linecap: round; }
-.c-ring   { stroke: var(--street-major); stroke-width: 14; fill: none; }
-/* Fog: the unexplored region. A gradient that clears round what you've mapped. */
-.fog      { pointer-events: none; }
-.u-place  { fill: var(--district); stroke: var(--faint); stroke-width: 3; stroke-dasharray: 3 14; stroke-linecap: round; }
-/* Cause and effect: who noticed, where the crew walks, where a fix landed */
-.tr-line  { stroke: var(--text); stroke-width: 2; stroke-dasharray: 3 5; opacity: 0.8; }
-.tr-tag   { fill: var(--bright); font: 700 18px "Archivo", sans-serif; paint-order: stroke; stroke: var(--ground); stroke-width: 6px; }
-.tr-path  { fill: none; stroke: var(--furniture); stroke-width: 3; stroke-dasharray: 6 8; opacity: 0.8; }
-.tr-glow  { fill: none; stroke: var(--nature); stroke-width: 4; }
-
-/* Zoom levels. Far: the masterplan. Mid: streets and life. Near: objects with labels. */
-.z-far .lvl-mid, .z-far .lvl-detail { display: none; }
-.z-far .h-wash { opacity: 0.28; }
-.z-far .h-far, .z-far .city-far { opacity: 1; }
-.z-far .q-name, .z-far .v-name, .z-far .q-edge { display: none; }
-.z-far .h-name, .z-far .h-type, .z-far .ring, .z-far .ring-bg, .z-far .h-ask { display: none; }
-.z-far .l-good { stroke-width: 30; } .z-far .l-fair { stroke-width: 16; } .z-far .l-weak, .z-far .l-unknown { stroke-width: 9; }
-.z-near .t-label { opacity: 1; }
-
-/* "What's planned" open: the places each tool shows up glow */
-@keyframes glow { from { opacity: 0.35; } to { opacity: 1; } }
-.show-plans .t-hub, .show-plans .r-pin, .show-plans .l-green, .show-plans .t-bench, .show-plans .pb, .show-plans .t-raised { animation: glow 0.9s ease-in-out infinite alternate; }
-.show-plans .pb { stroke: var(--routes); stroke-width: 9; }
-
-
-/* ---------- Always-visible intro ---------- */
-.hello {
-  position: fixed; z-index: 4; top: 1rem; left: 1rem; width: min(25rem, calc(100% - 5rem));
-  background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 1rem 1.15rem 1rem;
-}
-.brand { margin: 0; color: var(--bright); font-weight: 900; font-stretch: 125%; font-size: 1.25rem; letter-spacing: -0.01em; line-height: 1.1; }
-.sentence { margin: 0.5rem 0 0.8rem; font-size: 0.98rem; line-height: 1.45; }
-.hello-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; }
-.impact { margin: 0; font-size: 0.88rem; color: var(--muted); }
-.impact b { color: var(--bright); }
-.citystats { margin: 0.6rem 0 0; font-size: 0.82rem; color: var(--muted); }
-.linkish { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
-
-/* The theme button: one circle, half dark plum, half light lilac. */
-.theme { position: fixed; z-index: 4; top: 1rem; right: 1rem; width: 2.2rem; height: 2.2rem; border-radius: 50%; padding: 0; cursor: pointer; border: 2px solid var(--faint); background: linear-gradient(135deg, #151222 0 50%, #f1ecfb 50% 100%); }
-.theme:hover { border-color: var(--accent); }
-/* Zoom levels: three chips under the theme button */
-.levels { position: fixed; z-index: 4; top: 3.8rem; right: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; }
-.levels button { font: inherit; font-size: 0.82rem; font-weight: 650; color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; padding: 0.2rem 0.7rem; cursor: pointer; }
-.levels button[aria-pressed="true"] { color: var(--bright); border-color: var(--accent); }
-/* The map key */
-.key-btn { position: fixed; z-index: 5; right: 1rem; bottom: 1rem; font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--text); background: var(--panel); border: 1px solid var(--faint); border-radius: 999px; padding: 0.3rem 0.9rem; cursor: pointer; }
-.key-btn[aria-expanded="true"], .key-btn:hover { border-color: var(--accent); color: var(--bright); }
-.key { position: fixed; z-index: 7; right: 1rem; bottom: 3.6rem; width: min(19rem, calc(100% - 2rem)); max-height: calc(100% - 5rem); overflow-y: auto; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 0.8rem 0.9rem 0.5rem; }
-.key[hidden] { display: none; }
-.key-title { margin: 0 0 0.4rem; font-weight: 800; color: var(--bright); }
-.key-list { list-style: none; margin: 0; padding: 0; }
-.key-list li { display: grid; grid-template-columns: 2.6rem 1fr; gap: 0.6rem; align-items: center; padding: 0.22rem 0; font-size: 0.86rem; line-height: 1.3; }
-.key-list svg { width: 2.6rem; height: 1.6rem; overflow: visible; }
-.key-foot { margin: 0.5rem 0 0.2rem; font-size: 0.78rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 0.45rem; }
-.card-open .levels { display: none; }
-
-/* ---------- Live feed ---------- */
-.feed { position: fixed; z-index: 3; left: 1rem; bottom: 4.1rem; width: min(25rem, calc(100% - 2rem)); display: flex; flex-direction: column; gap: 0.3rem; pointer-events: none; }
-.feed p { margin: 0; font-size: 0.88rem; background: var(--panel); border: 1px solid var(--rule); border-left: 3px solid var(--layer, var(--accent)); border-radius: 4px; padding: 0.3rem 0.6rem; color: var(--text); transition: opacity 0.6s; }
-.feed p.old { opacity: 0.55; }
-
-/* ---------- Places row ---------- */
-.places { position: fixed; z-index: 4; left: 1rem; right: 1rem; bottom: 1rem; display: flex; gap: 0.35rem; overflow-x: auto; scrollbar-width: none; pointer-events: none; }
-.places button { pointer-events: auto; flex: none; font: inherit; font-size: 0.9rem; font-weight: 650; color: var(--text); background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; padding: 0.3rem 0.8rem 0.3rem 0.55rem; cursor: pointer; }
-.places button::before { content: ""; display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--layer); margin-right: 0.4rem; vertical-align: 0.05em; }
-.places button:hover, .places button[aria-current="true"] { border-color: var(--layer); color: var(--bright); }
-
-/* ---------- Card ---------- */
-.card { position: fixed; z-index: 4; top: 1rem; right: 4rem; bottom: 4rem; width: min(25rem, calc(100% - 5rem)); overflow-y: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 1.3rem 1.4rem 1.1rem; }
-.card[hidden] { display: none; }
-.kicker { margin: 0 0 0.2rem; font-size: 0.85rem; color: var(--muted); }
-.card h2 { margin: 0; padding-right: 4rem; color: var(--bright); font-weight: 850; font-stretch: 112%; font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem); line-height: 1.04; letter-spacing: -0.02em; }
-.card p { margin: 0 0 0.75rem; }
-.lead { color: var(--bright); font-size: 1.05rem; }
-.mark { display: block; width: 4.5rem; border-top: 5px solid var(--layer); margin: 0.65rem 0 0.95rem; }
-[data-status="next"] .mark  { border-top-style: dashed; }
-[data-status="later"] .mark { border-top-style: dotted; }
-.close { position: absolute; top: 1.1rem; right: 1.1rem; font: inherit; font-size: 0.88rem; font-weight: 650; color: var(--text); background: none; border: 1px solid var(--faint); border-radius: 999px; padding: 0.15rem 0.7rem; cursor: pointer; }
-.close:hover { border-color: var(--accent); color: var(--bright); }
-.flow { font-size: 0.92rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 0.65rem; }
-.flow b { color: var(--text); }
-.small { font-size: 0.88rem; color: var(--muted); }
-.mail { font-weight: 700; word-break: break-word; }
-.try { background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 0.85rem 0.95rem 0.3rem; margin: 0.4rem 0 1rem; }
-.try-title { font-weight: 700; font-size: 0.92rem; color: var(--bright); }
-.readout { font-size: 0.93rem; }
-.example { font-size: 0.8rem; color: var(--muted); }
-.choice { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.7rem; }
-.choice button { font: inherit; font-size: 0.88rem; font-weight: 650; color: var(--text); background: none; border: 1px solid var(--faint); border-radius: 999px; padding: 0.25rem 0.75rem; cursor: pointer; }
-.choice button[aria-pressed="true"] { background: var(--layer, var(--accent)); border-color: var(--layer, var(--accent)); color: var(--ground); }
-.event { border: 2px dotted var(--accent); border-radius: 6px; padding: 0.75rem 0.9rem 0.2rem; margin: 0.4rem 0 1rem; }
-.event-tag { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.2rem !important; }
-.event-title { font-weight: 750; color: var(--bright); }
-.follow-steps { list-style: none; margin: 0 0 1rem; padding: 0; }
-.follow-steps li { display: grid; grid-template-columns: 1.1rem 1fr; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.95rem; }
-.follow-steps li::before { content: ""; width: 0.8rem; height: 0.8rem; margin-top: 0.35rem; border-radius: 50%; border: 2px solid var(--faint); }
-.follow-steps li.done { color: var(--text); }
-.follow-steps li.done::before { background: var(--layer); border-color: var(--layer); }
-.follow-steps li b { color: var(--bright); }
-.idea-row { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
-.report-form input, .idea-form input { width: 100%; font: inherit; font-size: 1rem; color: var(--bright); background: var(--ground); border: 1px solid var(--faint); border-radius: 6px; padding: 0.45rem 0.6rem; }
-.ideas-out { margin-top: 0.9rem; }
-.roadmap-list { margin: 0.4rem 0 1.1rem; }
-.road-tool { margin: 0.7rem 0 0.25rem !important; font-weight: 750; color: var(--bright); }
-.road-items { list-style: none; margin: 0; padding: 0; font-size: 0.92rem; }
-.road-items li { display: grid; grid-template-columns: 2rem 1fr; gap: 0.6rem; align-items: center; padding: 0.15rem 0; }
-.road-items li::before { content: ""; border-top: 4px solid var(--layer); }
-.road-items li.building::before { border-top-style: dashed; }
-.road-items li.planned::before { border-top-style: dotted; }
-.road-items li.planned { color: var(--muted); }
-.list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
-.list li { display: grid; grid-template-columns: 1fr auto; gap: 0.6rem; align-items: baseline; padding: 0.35rem 0; border-bottom: 1px solid var(--rule); font-size: 0.92rem; }
-.list li:last-child { border-bottom: 0; }
-.list .tag { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
-.list .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--care); transition: width 0.4s; }
-.empty { color: var(--muted); font-size: 0.9rem; }
-.explore { margin: 0.2rem 0 0.8rem; }
-/* Support */
-.support-options { display: grid; gap: 0.6rem; margin: 0.3rem 0 0.8rem; }
-.support-option { background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 0.75rem 0.9rem; }
-.support-option p { margin: 0 0 0.45rem; }
-.support-option .btn { display: inline-block; text-decoration: none; }
-.hello-actions .donate { text-decoration: none; }
-.road-items.steps { margin-bottom: 0.4rem; }
-.road-items.steps li { align-items: start; } .road-items.steps li::before { margin-top: 0.7rem; }
-.road-where { font-size: 0.82rem; color: var(--muted); margin: 0.1rem 0 0 2.6rem !important; }
-/* A neighbourhood's condition */
-.meter { height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; margin: 0.2rem 0 0.35rem; }
-.meter-fill { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--layer); transition: width 0.6s; }
-.hood-links .list li { grid-template-columns: 1fr auto; }
-/* Designs */
-.design-index { list-style: none; margin: 0.2rem 0 0.9rem; padding: 0; }
-.design-index li + li { margin-top: 0.35rem; }
-.design-link:not(.linkish) { width: 100%; text-align: left; font: inherit; font-weight: 700; color: var(--bright); background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 0.55rem 0.75rem; cursor: pointer; }
-.design-link:not(.linkish):hover { border-color: var(--accent); }
-.scale { display: inline-block; min-width: 3.6rem; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
-.example-tag { display: inline-block; font-size: 0.78rem; color: var(--muted); border: 1px dotted var(--faint); border-radius: 999px; padding: 0.05rem 0.6rem; }
-.drawing { display: block; width: 100%; height: auto; background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; margin: 0 0 0.8rem; }
-.ds-ground { fill: none; stroke: var(--muted); stroke-width: 2; }
-.ds-kerb { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 3 4; }
-.ds-part { fill: none; stroke: var(--layer); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
-.ds-patch { fill: var(--layer); fill-opacity: 0.25; stroke: var(--layer); stroke-width: 2.5; }
-.ds-stitch { fill: none; stroke: var(--bright); stroke-width: 2; stroke-dasharray: 5 5; }
-.ds-dim { fill: none; stroke: var(--faint); stroke-width: 1.5; }
-.ds-text { fill: var(--muted); font: 600 11px "Archivo", sans-serif; }
-.sheet-h { margin: 0.9rem 0 0.2rem !important; font-weight: 750; color: var(--bright); font-size: 0.95rem; }
-.small-list { margin: 0 0 0.6rem; padding-left: 1.2rem; font-size: 0.95rem; }
-
-/* ---------- Chart ---------- */
-.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
-.ch-text { fill: var(--muted); font: 500 12px "Archivo", sans-serif; }
-.ch-strong { fill: var(--text); font: 650 12px "Archivo", sans-serif; }
-.ch-track { fill: none; stroke: var(--rule); }
-.ch-bar { fill: var(--routes); }
-
-.tooltip { position: fixed; z-index: 9; left: 0; top: 0; pointer-events: none; background: var(--bright); color: var(--ground); font-size: 0.85rem; font-weight: 600; line-height: 1.35; padding: 0.35rem 0.6rem; border-radius: 4px; opacity: 0; transition: opacity 0.12s; max-width: 17rem; }
-.tooltip.on { opacity: 1; }
-
-/* ---------- Report form ---------- */
-.report-form { position: fixed; z-index: 6; left: 0; top: 0; width: 19rem; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 0.9rem 1rem 0.4rem; }
-.report-form[hidden] { display: none; }
-.form-title { margin: 0 0 0.6rem; font-weight: 750; color: var(--bright); }
-.form-actions { display: flex; gap: 0.5rem; margin: 0.7rem 0 0.6rem; }
-.form-actions .btn { font-size: 0.9rem; padding: 0.35rem 0.9rem; }
-.report-form .small { margin: 0 0 0.5rem; }
-
-.noscript { position: fixed; inset: 45% 1rem auto; text-align: center; }
-
-/* ---------- Phones ---------- */
-@media (max-width: 44rem) {
-  .hello { width: calc(100% - 5rem); padding: 0.8rem 0.9rem; }
-  .sentence { font-size: 0.9rem; }
-  .card { top: auto; left: 0.6rem; right: 0.6rem; bottom: 3.6rem; width: auto; max-height: 55%; }
-  .feed { display: none; }
-  .places { left: 0.6rem; right: 0; bottom: 0.6rem; }
-  .report-form { width: calc(100% - 1.2rem); }
-  .levels { top: auto; bottom: 3.6rem; right: 0.6rem; flex-direction: row; }
-  .key-btn { right: auto; left: 0.6rem; bottom: 3.6rem; padding: 0.2rem 0.7rem; font-size: 0.82rem; }
-  .key { right: 0.6rem; left: 0.6rem; width: auto; bottom: 6.2rem; max-height: 50%; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    margin: 0;
+    padding: 0;
+    line-height: 1.6;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tooltip, .feed p { transition: none; }
-  .show-plans * { animation: none !important; }
+.container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.hero {
+    background: linear-gradient(135deg, #2b6cb0, #319795);
+    color: white;
+    padding: 40px 0;
+    text-align: center;
+    margin-bottom: 30px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+}
+
+.hero h1 {
+    margin: 0 0 10px;
+    font-size: 2.5rem;
+}
+
+.tagline {
+    font-size: 1.1rem;
+    opacity: 0.9;
+    margin: 0;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+@media (max-width: 768px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+    }
+}
+
+.card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+}
+
+.card h2 {
+    margin-top: 0;
+    font-size: 1.3rem;
+    color: #1a202c;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 8px;
+}
+
+.map-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.map-cell {
+    background: var(--bg-color);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 15px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+.map-cell:hover {
+    border-color: var(--primary);
+    transform: translateY(-2px);
+}
+
+.map-cell.healthy { border-left: 4px solid var(--healthy); }
+.map-cell.needs-care { border-left: 4px solid var(--needs-care); }
+.map-cell.upgrading { border-left: 4px solid var(--upgrading); }
+
+.map-key {
+    display: flex;
+    gap: 15px;
+    font-size: 0.85rem;
+    color: #718096;
+    margin-top: 15px;
+    flex-wrap: wrap;
+}
+
+.key-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.dot.healthy { background: var(--healthy); }
+.dot.needs-care { background: var(--needs-care); }
+.dot.upgrading { background: var(--upgrading); }
+
+.asset-detail {
+    background: var(--bg-color);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 15px;
+    min-height: 140px;
+}
+
+.manifesto {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 30px;
+}
+
+.manifesto ul {
+    padding-left: 20px;
+    margin-bottom: 0;
+}
+
+.manifesto li {
+    margin-bottom: 10px;
+}
+
+footer {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #718096;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+}
+
+footer a {
+    color: var(--primary);
+    text-decoration: none;
 }
