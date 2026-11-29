@@ -4,166 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Source Outside</title>
+<meta name="description" content="Open tools, events and skills to shape the spaces we share. See what's built, what's next, and where you can join in.">
+<link rel="alternate" hreflang="en" href="https://opensourceoutside.org/">
+<link rel="alternate" hreflang="nl" href="https://opensourceoutside.org/nl/">
+<link rel="alternate" hreflang="x-default" href="https://opensourceoutside.org/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-/*
-VOICE: honest, warm, a bit bold. Says where things stand, asks for help, no hype.
-IDEA: a printed transit route map. The roadmap is the line, each project a station.
-PICTURE: a quiet city street grid with one district lit (real now), the rest in outline.
-COLOUR and TYPE: Purple Mist. Lavender grounds, deep violet ink, pastel green = real, dashed = growing. Archivo + Inter.
-LAYOUT: header, hero with honest status, the route (main body), how it fits, help out, support, footer.
-*/
-:root{
-  color-scheme:light dark;
-  --bg:light-dark(#efebf6,#18151f);
-  --bg2:light-dark(#e4def0,#211d2b);
-  --card:light-dark(#f8f6fb,#2a2536);
-  --ink:light-dark(#241f33,#ece8f4);
-  --muted:light-dark(#5e5675,#b3abc6);
-  --line:light-dark(#c9c0dc,#433b55);
-  --violet:light-dark(#5f4b9a,#b9a8ee);
-  --violet-soft:light-dark(#d9d0f0,#3a3158);
-  --green:light-dark(#3f8a5c,#93d2a9);
-  --green-soft:light-dark(#cfe9d8,#21392b);
-  --yellow-soft:light-dark(#f3e6bb,#3d3520);
-  --yellow-ink:light-dark(#6b5413,#e8d595);
-  --blue-soft:light-dark(#d6e4f3,#1f2e3f);
-  --blue-ink:light-dark(#284e75,#a9c6e6);
-  --street:light-dark(#d8d1e6,#2b2638);
-  --block:light-dark(#e6e1ef,#221e2c);
-}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:80px;scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;margin:0;text-wrap:balance}
-h1{font-size:clamp(34px,5.4vw,56px);font-weight:800;letter-spacing:-.01em}
-h2{font-size:clamp(28px,3.6vw,40px);font-weight:800}
-h3{font-size:21px;font-weight:700}
-p{margin:0}
-a{color:var(--violet)}
-a:focus-visible,button:focus-visible{outline:3px solid var(--violet);outline-offset:3px;border-radius:6px}
-.wrap{max-width:1240px;margin:0 auto}
-.band{padding:clamp(40px,6vw,88px) max(5vw,18px)}
-
-header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
-.bar{display:flex;align-items:center;gap:18px;padding:12px max(5vw,18px);max-width:1240px;margin:0 auto;flex-wrap:wrap}
-.logo{display:flex;align-items:center;gap:10px;font-family:Archivo,sans-serif;font-weight:800;font-size:18px;color:var(--ink);text-decoration:none;margin-right:auto}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;font-size:15px}
-nav a:hover{background:var(--bg2)}
-.toggle{width:44px;height:44px;border:0;background:none;cursor:pointer;padding:9px;border-radius:50%}
-.toggle span{display:block;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--ink);background:linear-gradient(90deg,var(--ink) 50%,var(--bg) 50%)}
-
-.hero{position:relative;overflow:hidden;background:var(--bg2);border-bottom:1px solid var(--line)}
-.hero svg.city{position:absolute;inset:0;width:100%;height:100%}
-.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
-.lede{font-size:clamp(18px,1.8vw,21px);color:var(--muted);margin-top:18px;max-width:34em}
-.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
-.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--violet);color:var(--violet);background:transparent}
-.btn.solid{background:var(--violet);color:var(--bg)}
-.status{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px}
-.status h3{font-size:17px;margin-bottom:12px}
-.status dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;font-size:15px}
-.status dt{color:var(--muted)}
-.status dd{margin:0;font-weight:500}
-
-.route-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 56px;align-items:end;margin-bottom:44px}
-.route-head p{color:var(--muted);font-size:17.5px}
-.route{list-style:none;margin:0;padding:0;position:relative}
-.stop{position:relative;display:grid;grid-template-columns:150px 52px minmax(0,1fr);padding-bottom:34px}
-.stop::before{content:"";position:absolute;left:176px;top:22px;bottom:0;width:6px;background:var(--violet);border-radius:3px}
-.stop.dashed::before,.stop.later::before{background:repeating-linear-gradient(var(--line) 0 10px,transparent 10px 18px)}
-.stop:last-child::before{display:none}
-.when{padding-top:10px;text-align:right;padding-right:14px;font-weight:600;font-size:14.5px;color:var(--muted)}
-.when b{display:block;font-family:Archivo,sans-serif;font-size:19px;color:var(--ink)}
-.dot{position:relative;z-index:1;width:30px;height:30px;margin:8px 0 0 13px;border-radius:50%;background:var(--bg);border:6px solid var(--violet)}
-.dashed .dot,.later .dot{border-style:dashed;border-color:var(--muted);border-width:3px}
-.now .dot{background:var(--green);border-color:var(--green)}
-.now .dot::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid var(--green);opacity:0}
-@media (prefers-reduced-motion:no-preference){.now .dot::after{animation:ping 2.4s ease-out infinite}}
-@keyframes ping{0%{transform:scale(.6);opacity:.8}100%{transform:scale(1.4);opacity:0}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px 32px}
-.now .card{border:2px solid var(--green)}
-.dashed .card{background:transparent;border-style:dashed}
-.card .top{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.pill{font-size:13px;font-weight:600;padding:4px 11px;border-radius:999px;white-space:nowrap}
-.p-green{background:var(--green-soft);color:var(--green)}
-.p-yellow{background:var(--yellow-soft);color:var(--yellow-ink)}
-.p-blue{background:var(--blue-soft);color:var(--blue-ink)}
-.p-violet{background:var(--violet-soft);color:var(--violet)}
-.card p{color:var(--ink)}
-.card .note{color:var(--muted);font-size:15px;margin-top:10px}
-.help{background:var(--bg2);border-radius:12px;padding:14px 16px;font-size:15px}
-.help strong{display:block;font-size:13.5px;color:var(--violet);margin-bottom:6px}
-.help ul{margin:0;padding-left:18px}
-.help li+li{margin-top:4px}
-.later-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
-.later-grid div{border:1.5px dashed var(--line);border-radius:12px;padding:14px 16px}
-.later-grid b{display:block;font-family:Archivo,sans-serif;font-size:16.5px}
-.later-grid span{color:var(--muted);font-size:14.5px}
-
-.loop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px 56px;align-items:center}
-.loop p.big{font-size:18px;color:var(--muted);margin-top:14px}
-.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;counter-reset:s}
-.steps div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
-.steps b{font-family:Archivo,sans-serif;font-size:19px;display:block;margin-bottom:6px}
-.steps span{font-size:15px;color:var(--muted)}
-
-.helpout{background:var(--violet);color:var(--bg)}
-.helpout h2,.helpout h3{color:var(--bg)}
-.helpout .intro{font-size:18px;opacity:.9;margin-top:14px;max-width:40em}
-.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px}
-.who div{border:1.5px solid color-mix(in srgb,var(--bg) 40%,transparent);border-radius:16px;padding:22px}
-.who ul{margin:12px 0 0;padding-left:18px}
-.who li+li{margin-top:5px}
-.contact{margin-top:32px;font-size:17px}
-.contact a{color:var(--bg);font-weight:600}
-
-.support{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 56px;align-items:center}
-.support p{color:var(--muted);font-size:17.5px;margin-top:14px}
-.coffee{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
-.coffee button{min-height:46px;padding:0 20px;border-radius:999px;border:1.5px dashed var(--muted);background:transparent;color:var(--muted);font:600 15px Inter,sans-serif;cursor:not-allowed;margin-top:14px}
-
-footer{border-top:1px solid var(--line);padding:28px max(5vw,18px);color:var(--muted);font-size:14.5px}
-footer .wrap{display:flex;gap:12px 28px;flex-wrap:wrap;justify-content:space-between}
-
-@media(max-width:860px){
-  .hero .wrap,.route-head,.loop,.support{grid-template-columns:minmax(0,1fr)}
-  .who{grid-template-columns:minmax(0,1fr)}
-  .card{grid-template-columns:minmax(0,1fr)}
-}
-@media(max-width:600px){
-  .stop{grid-template-columns:40px minmax(0,1fr)}
-  .stop::before{left:17px}
-  .when{grid-column:2;grid-row:1;text-align:left;padding:4px 0 10px}
-  .when b{display:inline;margin-right:8px}
-  .dot{grid-column:1;grid-row:1;margin:4px 0 0 5px}
-  .card{grid-column:2}
-  .steps{grid-template-columns:minmax(0,1fr)}
-  nav a{padding:10px 8px}
-}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header>
+<div class="site-head">
   <div class="bar">
     <a class="logo" href="#top" aria-label="Open Source Outside, home">
       <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M6 18 L12 12 L16 15 L22 9" fill="none" stroke="var(--green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Open Source Outside
     </a>
     <nav aria-label="Main">
-      <a href="#route">Roadmap</a>
-      <a href="#help">Help out</a>
-      <a href="#support">Support</a>
+      <a href="#projects">Projects</a>
+      <a href="#built-on">Built on</a>
+      <a href="#help">Join in</a>
+      <a class="lang" href="nl/" hreflang="nl" lang="nl">NL</a>
     </nav>
     <button class="toggle" id="theme" aria-label="Switch light or dark theme"><span></span></button>
   </div>
-</header>
+</div>
 
 <section class="hero band" id="top">
   <svg class="city" id="city" aria-hidden="true" preserveAspectRatio="xMidYMid slice"></svg>
@@ -172,101 +38,120 @@ footer .wrap{display:flex;gap:12px 28px;flex-wrap:wrap;justify-content:space-bet
       <h1>Places get better when people get involved.</h1>
       <p class="lede">So everything here is open: the tools, the events and the skills to shape the spaces we share.</p>
       <div class="cta">
-        <a class="btn solid" href="#route">See the roadmap</a>
-        <a class="btn" href="#help">Help build it</a>
+        <a class="btn solid" href="#projects">See what's moving</a>
+        <a class="btn" href="#help">Join in</a>
       </div>
     </div>
     <aside class="status" aria-labelledby="where">
       <h3 id="where">Where we are, honestly</h3>
       <dl>
         <dt>Started</dt><dd>November 2026</dd>
-        <dt>People</dt><dd>One founder, plus a student team on the first tool</dd>
-        <dt>Live now</dt><dd>Nothing public yet. First beta in January 2027</dd>
+        <dt>Building</dt><dd>One person so far. More hands welcome</dd>
+        <dt>Working</dt><dd>A nature data harvester, plus routing and private data-sharing prototypes</dd>
+        <dt>Built on</dt><dd>OpenStreetMap, QGIS and other open projects</dd>
         <dt>Funding</dt><dd>None yet</dd>
-        <dt>Looking for</dt><dd>Testers, partners and neighbours who want to join in</dd>
       </dl>
     </aside>
   </div>
 </section>
 
-<section class="band" id="route">
+<section class="week" aria-label="This week">
   <div class="wrap">
-    <div class="route-head">
-      <h2>The roadmap is the plan</h2>
-      <p>Here's the whole plan, one stop at a time. The first stop is being built right now. Each one after it lights up when it's real, and most of them need more people than just us.</p>
-    </div>
-
-    <ol class="route">
-      <li class="stop now">
-        <div class="when"><b>Now</b>Dec 2026 – Jan 2027</div>
-        <div class="dot" aria-hidden="true"></div>
-        <article class="card">
-          <div class="top"><h3>GES toolkit</h3><span class="pill p-green">Building · beta in January</span></div>
-          <div>
-            <p>Open tools for mapping a municipality's ecological structure. They gather open nature data, show where species live and move, and say plainly where the data is too thin to judge.</p>
-            <p class="note">Built first for Assen in the Netherlands, and designed so any municipality can set it up by name.</p>
-          </div>
-          <div class="help"><strong>Help wanted</strong><ul><li>Ecologists and GIS people to check the method</li><li>Testers on Windows and Mac</li><li>Municipalities working on their own GES</li></ul></div>
-        </article>
-      </li>
-
-      <li class="stop dashed">
-        <div class="when"><b>Next</b>Feb – Mar 2027</div>
-        <div class="dot" aria-hidden="true"></div>
-        <article class="card">
-          <div class="top"><h3>Hosted tools pilot</h3><span class="pill p-blue">Not started</span></div>
-          <div><p>A version of the toolkit that keeps itself up to date, so a municipality can use it without someone in-house to run it. The tools stay free. Hosting is how this place pays its way.</p></div>
-          <div class="help"><strong>Help wanted</strong><ul><li>3 to 5 municipalities or organisations to try it with us</li></ul></div>
-        </article>
-      </li>
-
-      <li class="stop dashed">
-        <div class="when"><b>Spring</b>2027</div>
-        <div class="dot" aria-hidden="true"></div>
-        <article class="card">
-          <div class="top"><h3>First community day, Groningen</h3><span class="pill p-yellow">Planning</span></div>
-          <div><p>A neighbourhood walk and clean-up where people record what they see: broken paths, good routes, places that need care. It's also the first real test of our route map.</p></div>
-          <div class="help"><strong>Help wanted</strong><ul><li>Neighbours who want to walk along</li><li>Neighbourhood groups to organise it with</li><li>A place to start from</li></ul></div>
-        </article>
-      </li>
-
-      <li class="stop dashed">
-        <div class="when"><b>Summer</b>2027</div>
-        <div class="dot" aria-hidden="true"></div>
-        <article class="card">
-          <div class="top"><h3>Pick the next project</h3><span class="pill p-violet">Open question</span></div>
-          <div><p>The route map or open street furniture? We'll decide based on what the first stops teach us, and supporters get a vote.</p></div>
-          <div class="help"><strong>Help wanted</strong><ul><li>Tell us what your street, park or town needs</li></ul></div>
-        </article>
-      </li>
-
-      <li class="stop later">
-        <div class="when"><b>Later</b>Sketched, not started</div>
-        <div class="dot" aria-hidden="true"></div>
-        <div class="later-grid">
-          <div><b>Route map</b><span>Good paths for walking, skating and cycling, without tracking you</span></div>
-          <div><b>Open street furniture</b><span>Benches and bins anyone can order, build or adapt</span></div>
-          <div><b>City masterplans</b><span>Open guides for how streets and sidewalks get built</span></div>
-          <div><b>Community servers</b><span>So people and communities own their own data</span></div>
-          <div><b>Repair skills</b><span>Workshops on fixing paths, pouring footings, clearing leaves</span></div>
-          <div><b>Sewing patterns</b><span>Open patterns for remaking second-hand clothes</span></div>
-          <div><b>Build and care crews</b><span>Designing, building and maintaining public space</span></div>
-        </div>
-      </li>
-    </ol>
+    <b>This week</b>
+    <ul>
+      <li>Starting the QGIS plugin</li>
+      <li>Route map code goes public</li>
+      <li>First street-surface map of Groningen</li>
+    </ul>
+    <small>Last updated 29 November 2026</small>
   </div>
 </section>
 
-<section class="band" style="background:var(--bg2)">
-  <div class="wrap loop">
-    <div>
-      <h2>One loop behind every stop</h2>
-      <p class="big">Each project covers part of the same loop. And if something needs constant fixing, it was designed wrong, so sometimes the best fix is a bigger change.</p>
+<section class="band" id="projects">
+  <div class="wrap">
+    <h2>Every project, every step</h2>
+    <p class="sub">Each project is its own line. Filled stops are done, the glowing stop is what's happening now, and open stops come next. Check back: they move every week or two.</p>
+
+    <div class="tracks">
+      <article class="track nature">
+        <h3 class="t-name">Nature network toolkit<small>For mapping ecological structures (a GES, in Dutch planning)</small></h3>
+        <p class="t-desc">Maps where species live and move, finds the bottlenecks, and says plainly where the data is too thin to judge. For a municipality, a province, a single park or your own research.</p>
+        <p class="t-count">2 done · now: QGIS plugin</p>
+        <ol class="stations">
+          <li class="done"><b>Open data harvester</b><span>Collects open nature data and checks sources for updates</span></li>
+          <li class="done"><b>Runs on Linux, Windows and Mac</b><span>Installed and tested on every kind of computer</span></li>
+          <li class="now"><b>QGIS plugin<em>Now</em></b><span>Everything inside the GIS tool researchers already use</span></li>
+          <li><b>One-step install</b><span>It works everywhere; now it should be easy too</span></li>
+          <li><b>Every analysis step visible</b><span>No black box: see and change what each step does</span></li>
+          <li><b>First real-world test: Assen</b><span>January 2027</span></li>
+          <li><b>Any area, set up by name</b><span>A town, a province or your own boundary</span></li>
+        </ol>
+        <div class="interest"><a data-mail="Interested: Nature network toolkit">I'm interested</a><a data-mail="I'd help: Nature network toolkit">I'd help</a></div>
+      </article>
+
+      <article class="track route">
+        <h3 class="t-name">Route map<small>Started with skating, made for anyone who moves</small></h3>
+        <p class="t-desc">Finds the paths that suit how you move: the smooth long way or the quick way. Works from downloaded maps, so you're never tracked, and you choose what you share.</p>
+        <p class="t-count">2 done · now: Groningen surface map</p>
+        <ol class="stations">
+          <li class="done"><b>Preference-based routing</b><span>Prototype that picks routes by how you like to travel</span></li>
+          <li class="done"><b>Privacy-first data sharing</b><span>Prototype: improve the map privately, share only what you choose</span></li>
+          <li class="now"><b>Street surfaces of Groningen<em>Now</em></b><span>Built on OpenStreetMap, code public</span></li>
+          <li><b>First test walk in Groningen</b><span>December 2026</span></li>
+          <li><b>Prototypes joined into one app</b><span>Routing and sharing working together</span></li>
+          <li><b>Surfaces from photos</b><span>Predicting rough and smooth paths where maps say nothing</span></li>
+        </ol>
+        <div class="interest"><a data-mail="Interested: Route map">I'm interested</a><a data-mail="I'd help: Route map">I'd help</a></div>
+      </article>
+
+      <article class="track days">
+        <h3 class="t-name">Community days<small>Walks, clean-ups and hands-on skills</small></h3>
+        <p class="t-desc">Getting outside together: recording what a neighbourhood needs, cleaning it up, and learning the skills to fix things yourself.</p>
+        <p class="t-count">First walk: December</p>
+        <ol class="stations">
+          <li><b>First walk with friends, Groningen</b><span>December 2026: recording surfaces and spots</span></li>
+          <li><b>First open community day</b><span>Anyone can come along</span></li>
+          <li><b>Repair workshops</b><span>Fixing paths, pouring a footing, clearing leaf litter</span></li>
+        </ol>
+        <div class="interest"><a data-mail="Interested: Community days">I'm interested</a><a data-mail="I'd host: Community days">I'd host one</a></div>
+      </article>
+
+      <article class="track ideas">
+        <h3 class="t-name">Designs and merch<small>Sketched. Tell us which should start first</small></h3>
+        <p class="t-desc">Open designs anyone can make or adapt. Some will be sold as made pieces, so the merch helps pay for everything else.</p>
+        <p class="t-count">Sketched, not started</p>
+        <ol class="stations">
+          <li><b>Open sewing patterns and remade clothing</b><span>Free patterns, plus made pieces as merch</span></li>
+          <li><b>Open street furniture</b><span>Benches and bins anyone can order, build or adapt</span></li>
+          <li><b>Open city masterplans</b><span>How streets and sidewalks get built, written down openly</span></li>
+          <li><b>Community servers</b><span>So people and communities own their own data</span></li>
+        </ol>
+        <div class="interest"><a data-mail="Interested: Designs and merch">I'd want this</a><a data-mail="I'd help: Designs and merch">I'd help</a></div>
+      </article>
     </div>
-    <div class="steps">
-      <div><b>Observe</b><span>People and open data show what's really happening in a place.</span></div>
-      <div><b>Plan</b><span>Open tools turn that into choices anyone can check.</span></div>
-      <div><b>Fix</b><span>Together, with skills that stay in the neighbourhood.</span></div>
+
+    <div class="org" aria-label="The organisation">
+      <b>The organisation</b>
+      <span class="d">Domains and email</span>
+      <span class="d">Site in English and Dutch</span>
+      <span class="n">Funding page per project</span>
+      <span class="n">Monthly updates and money report</span>
+    </div>
+  </div>
+</section>
+
+<section class="band built" id="built-on">
+  <div class="wrap">
+    <h2>Built on open projects</h2>
+    <p class="sub">None of this starts from scratch. These projects do the heavy lifting, and we want to give back to them, not just take.</p>
+    <div class="logos">
+      <a href="https://www.openstreetmap.org"><b>OpenStreetMap</b><span>The free map of the world, made by volunteers. The base of the route map.</span></a>
+      <a href="https://qgis.org"><b>QGIS</b><span>Free GIS software. The nature toolkit is moving into it as a plugin.</span></a>
+      <a href="https://postgis.net"><b>PostGIS</b><span>The spatial database behind our own data work.</span></a>
+      <a href="https://www.geopackage.org"><b>GeoPackage</b><span>An open file format, so anyone can take the data with them.</span></a>
+      <a href="https://www.gbif.org"><b>GBIF</b><span>Open records of where species have been seen, worldwide.</span></a>
+      <a href="https://www.python.org"><b>Python</b><span>The language all the analysis is written in.</span></a>
+      <a href="https://nixos.org"><b>NixOS</b><span>Reproducible systems, so tools run the same everywhere.</span></a>
     </div>
   </div>
 </section>
@@ -274,13 +159,13 @@ footer .wrap{display:flex;gap:12px 28px;flex-wrap:wrap;justify-content:space-bet
 <section class="band helpout" id="help">
   <div class="wrap">
     <h2>We'd love to build this with you</h2>
-    <p class="intro">This only works with more people and more places. If any stop on the route sounds like you, get in touch. Small help counts too.</p>
+    <p class="sub">This only works with more people and more places. Every project above has a button to raise your hand. Or write to us directly.</p>
     <div class="who">
-      <div><h3>Neighbours</h3><ul><li>Join a community day</li><li>Point out a place that needs care</li><li>Test a tool and tell us what's confusing</li></ul></div>
-      <div><h3>Municipalities and organisations</h3><ul><li>Pilot the GES toolkit or hosted tools</li><li>Share open data or a project brief</li><li>Start a project in your area with us</li></ul></div>
-      <div><h3>Researchers, makers, developers</h3><ul><li>Review the ecology and data methods</li><li>Contribute when the code opens in January</li><li>Design, build or adapt something open</li></ul></div>
+      <div><h3>Neighbours</h3><ul><li>Come on a walk or community day</li><li>Point out a place that needs care</li><li>Try a tool and tell us what's confusing</li></ul></div>
+      <div><h3>Municipalities and organisations</h3><ul><li>Test the nature toolkit on your area</li><li>Share open data or a project brief</li><li>Start a project in your area with us</li></ul></div>
+      <div><h3>Researchers, makers, developers</h3><ul><li>Review the ecology and data methods</li><li>Contribute code as the projects open up</li><li>Design, build or adapt something open</li></ul></div>
     </div>
-    <p class="contact">Write to <a href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a></p>
+    <p class="contact">Write to <a data-email-text href="#">hello@opensourceoutside.org</a></p>
   </div>
 </section>
 
@@ -288,12 +173,12 @@ footer .wrap{display:flex;gap:12px 28px;flex-wrap:wrap;justify-content:space-bet
   <div class="wrap support">
     <div>
       <h2>Help keep it open</h2>
-      <p>Everything here stays free to use, copy and change. If you'd like to help pay for that, a coffee goes a long way. Once money comes in, we'll publish every month where it went.</p>
+      <p class="sub">Everything here stays free to use, copy and change. Soon each project gets its own funding page: when it's funded, work starts, and every month we show where the money went.</p>
     </div>
     <div class="coffee">
-      <h3>Buy us a coffee</h3>
-      <p style="color:var(--muted);margin-top:8px;font-size:15.5px">Not set up yet. It goes live with the first beta, so there's something real to support.</p>
-      <button disabled aria-disabled="true">Coming in January</button>
+      <h3>Fund a project</h3>
+      <p>Not set up yet. Raise your hand on a project above and we'll tell you when its funding page opens.</p>
+      <button disabled aria-disabled="true">Coming soon</button>
     </div>
   </div>
 </section>
@@ -301,44 +186,10 @@ footer .wrap{display:flex;gap:12px 28px;flex-wrap:wrap;justify-content:space-bet
 <footer>
   <div class="wrap">
     <span>Open Source Outside · started 2026</span>
-    <span>opensourceoutside.org · opensourceoutside.nl</span>
+    <span><a href="nl/" hreflang="nl" lang="nl">Nederlands</a> · opensourceoutside.org · opensourceoutside.nl</span>
   </div>
 </footer>
 
-<script>
-{
-  const root=document.documentElement;
-  const btn=document.getElementById('theme');
-  let saved=null;
-  try{saved=localStorage.getItem('oso-theme')}catch(e){}
-  if(saved==='light'||saved==='dark')root.dataset.theme=saved;
-  btn.addEventListener('click',()=>{
-    const cur=root.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-    const next=cur==='dark'?'light':'dark';
-    root.dataset.theme=next;
-    try{localStorage.setItem('oso-theme',next)}catch(e){}
-  });
-
-  const svg=document.getElementById('city');
-  const W=1400,H=640;
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  let seed=7;
-  const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
-  const cols=[],rows=[];
-  for(let x=0;x<W;x+=60+rnd()*70)cols.push(x);
-  for(let y=0;y<H;y+=50+rnd()*60)rows.push(y);
-  let out='';
-  for(let i=0;i<cols.length-1;i++){
-    for(let j=0;j<rows.length-1;j++){
-      const x=cols[i]+7,y=rows[j]+7,w=cols[i+1]-cols[i]-14,h=rows[j+1]-rows[j]-14;
-      if(w<10||h<10)continue;
-      const lit=x>1000&&x<1240&&y>300&&y<520;
-      if(lit)out+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="var(--green-soft)" stroke="var(--green)" stroke-width="1.5"/>`;
-      else if(rnd()>.15)out+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="var(--block)" stroke="var(--street)" stroke-width="1" ${rnd()>.7?'stroke-dasharray="5 5"':''}/>`;
-    }
-  }
-  svg.innerHTML=out;
-}
-</script>
+<script src="site.js"></script>
 </body>
 </html>
