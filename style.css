@@ -1,4 +1,5 @@
 /*
+<<<<<<< HEAD
 VOICE: honest, warm, a bit bold. Shows what's done, what's next, and asks people in.
 IDEA: a transit map. Each project is its own line; each checkpoint a station.
 PICTURE: a quiet city street grid with one district lit; project lines in their own colours.
@@ -21,6 +22,21 @@ LAYOUT: header, hero with honest status, this week, project lines, built on, hel
   --green-soft:light-dark(#cfe9d8,#21392b);
   --street:light-dark(#d8d1e6,#2b2638);
   --block:light-dark(#e6e1ef,#221e2c);
+=======
+  style.css: the look of everything on top of the 3D world.
+
+  Game-style panels: square corners and "bevelled" borders (light on the top and left edge,
+  dark on the bottom and right) so they look raised. A pixel font for titles and buttons,
+  Overpass for anything you read.
+
+  Reading a rule:  .box { padding: 16px; }   ".box" = elements with class="box" (our name).
+*/
+
+@font-face {
+  font-family: "Silkscreen";
+  src: url("fonts/silkscreen.woff2") format("woff2");
+  font-display: swap;
+>>>>>>> 22436f8 (The 5-minute version: endless 3D world, fix and map things, save your map)
 }
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -38,6 +54,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--violet);outline-off
 .band{padding:clamp(40px,6vw,84px) max(5vw,18px)}
 .sub{color:var(--muted);font-size:17.5px;margin-top:14px;max-width:44em}
 
+<<<<<<< HEAD
 .site-head{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:14px;padding:10px max(5vw,18px);max-width:1240px;margin:0 auto;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:10px;font-family:Archivo,sans-serif;font-weight:800;font-size:18px;color:var(--ink);text-decoration:none;margin-right:auto}
@@ -151,4 +168,346 @@ footer .wrap{display:flex;gap:12px 28px;flex-wrap:wrap;justify-content:space-bet
 @media(max-width:600px){
   nav a{padding:10px 7px}
   .track{padding:20px 18px}
+=======
+@font-face {
+  font-family: "Overpass";
+  src: url("fonts/overpass.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+
+/* ===== COLOURS =====
+   Night by default; day when the system or the button asks for it.
+   (The day list is written twice: once for the system setting, once for the button.) */
+:root {
+  color-scheme: dark;
+  --panel: #231939;
+  --text: #ddd0fa;
+  --text-soft: #c4b6e6;
+  --muted: #a595d4;
+  --accent: #b893f3;
+  --on-accent: #19122c;
+  --yellow: #f5dd86;
+  --light-edge: #6e5da0;
+  --dark-edge: #0e0a1a;
+  --veil: rgba(25, 18, 44, 0.7);   /* the dark see-through layer behind the start and map screens */
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --panel: #e4daf5;
+    --text: #211638;
+    --text-soft: #352850;
+    --muted: #4f3f78;
+    --accent: #5b35a6;
+    --on-accent: #ece3fb;
+    --yellow: #8a6a10;
+    --light-edge: #f3ecfd;
+    --dark-edge: #6a5a9a;
+    --veil: rgba(217, 205, 239, 0.6);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --panel: #e4daf5;
+  --text: #211638;
+  --text-soft: #352850;
+  --muted: #4f3f78;
+  --accent: #5b35a6;
+  --on-accent: #ece3fb;
+  --yellow: #8a6a10;
+  --light-edge: #f3ecfd;
+  --dark-edge: #6a5a9a;
+  --veil: rgba(217, 205, 239, 0.6);
+}
+
+
+/* ===== PAGE ===== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* One screen, nothing scrolls: it's a game, not a page. */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #19122c;
+  color: var(--text-soft);
+  font-family: "Overpass", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, p { margin: 0; }
+
+[hidden] { display: none !important; }
+
+/* The 3D canvas fills the window. touch-action: none = phones don't scroll or zoom the page
+   when you drag; game.js handles the dragging. */
+#world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  display: block;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+
+/* ===== PANELS AND BUTTONS ===== */
+
+/* border-color takes four colours: top, right, bottom, left. */
+.box {
+  background: var(--panel);
+  border: 3px solid;
+  border-color: var(--light-edge) var(--dark-edge) var(--dark-edge) var(--light-edge);
+  padding: 16px 18px;
+}
+
+.button {
+  font-family: "Silkscreen", monospace;
+  font-size: 14px;
+  line-height: 1;
+  min-height: 44px;              /* big enough to tap */
+  padding: 11px 14px;
+  border: 3px solid;
+  border-color: var(--light-edge) var(--dark-edge) var(--dark-edge) var(--light-edge);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.button:hover { color: var(--accent); }
+
+/* Pressed: the edge colours swap, so the button looks pushed in. Also used for "board is on". */
+.button:active,
+.button[aria-pressed="true"] {
+  border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge);
+}
+
+.button[aria-pressed="true"] { color: var(--yellow); }
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button-main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-main:hover { color: var(--on-accent); }
+
+.icon-button {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* The little key hint inside a button, like "B" in "Board B". */
+kbd {
+  font-family: inherit;
+  font-size: 11px;
+  opacity: 0.7;
+  margin-left: 4px;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+
+/* ===== START AND MAP SCREENS =====
+   Full-screen layers over the world, with the world still showing faintly behind. */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--veil);
+}
+
+.start-box {
+  width: min(440px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+
+.title {
+  font-family: "Silkscreen", monospace;
+  font-weight: 400;
+  font-size: clamp(32px, 8vw, 44px);
+  line-height: 1;
+  color: var(--text);
+}
+
+.map-box {
+  width: min(540px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+}
+
+.map-title {
+  font-family: "Silkscreen", monospace;
+  font-weight: 400;
+  font-size: 22px;
+  color: var(--text);
+}
+
+/* The map is drawn at 480 × 480 pixels, and shrinks to fit narrow screens. */
+#map-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  border: 3px solid;
+  border-color: var(--dark-edge) var(--light-edge) var(--light-edge) var(--dark-edge); /* sunk in */
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 15px;
+}
+
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+}
+
+.dot-you { background: #f5dd86; }
+.dot-fixed { background: #89e18a; }
+.dot-worn { background: #f6728a; }
+
+
+/* ===== HUD ===== */
+
+.hud-top {
+  position: fixed;
+  z-index: 5;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;          /* drags pass through the empty space to the world... */
+}
+
+.hud-top > * { pointer-events: auto; }  /* ...but the boxes and buttons still work */
+
+.task {
+  max-width: 340px;
+  padding: 10px 14px;
+}
+
+.task-title {
+  font-family: "Silkscreen", monospace;
+  font-size: 13px;
+  color: var(--yellow);
+}
+
+.task-text {
+  font-size: 15px;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+.tally {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.hud-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+
+/* ===== DIALOG BOX ===== */
+
+.dialog {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+}
+
+.dialog-name {
+  font-family: "Silkscreen", monospace;
+  font-size: 13px;
+  color: var(--yellow);
+}
+
+.dialog-text {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.dialog-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+
+/* ===== TOAST: a short message that pops up and fades ===== */
+
+.toast {
+  position: fixed;
+  z-index: 7;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  font-family: "Silkscreen", monospace;
+  font-size: 18px;
+  color: #f5dd86;
+  text-shadow: 2px 2px 0 #0e0a1a;   /* a hard pixel shadow so it reads over any background */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.toast.show { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { transition: none; }
+}
+
+
+/* ===== PHONES ===== */
+@media (max-width: 640px) {
+  .hud-top { flex-direction: column; }
+  .task { max-width: none; width: 100%; }
+  .button { font-size: 12px; padding: 10px; }
+  kbd { display: none; }        /* no keyboard on a phone */
+>>>>>>> 22436f8 (The 5-minute version: endless 3D world, fix and map things, save your map)
 }

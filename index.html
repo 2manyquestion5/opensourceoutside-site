@@ -1,6 +1,17 @@
 <!DOCTYPE html>
+<!--
+  index.html: the page around the game.
+
+  The 3D world is drawn by game.js on the <canvas>. Everything you read or click
+  (start screen, dialog box, buttons, map screen) is plain HTML on top of it, so it stays sharp
+  and works with screen readers. game.js shows and hides these pieces.
+
+  Names: tags and attributes (<canvas>, <dialog>, class, id, hidden, aria-*) are HTML itself.
+  Values in class="..." and id="..." are our own names, used again in style.css and game.js.
+-->
 <html lang="en">
 <head>
+<<<<<<< HEAD
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Source Outside</title>
@@ -40,8 +51,90 @@
       <div class="cta">
         <a class="btn solid" href="#projects">See what's moving</a>
         <a class="btn" href="#help">Join in</a>
-      </div>
+=======
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Source Outside</title>
+  <meta name="description" content="Open tools, open data and your own servers, for public space and the people who use it.">
+  <meta name="color-scheme" content="dark light">
+
+  <!-- Use the time of day picked on an earlier visit before anything is drawn. -->
+  <script>
+    try {
+      var savedTheme = localStorage.getItem("theme");
+      if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+    } catch (e) {}
+  </script>
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- type="module": this script uses "import" to load three.js from the vendor/ folder.
+       Modules only run when the page is served by a web server (GitHub Pages, or a local one
+       for testing), not when the file is opened straight from disk. -->
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+
+  <canvas id="world" aria-hidden="true"></canvas>
+
+  <!-- ===== START SCREEN ===== -->
+  <section class="screen start" id="start">
+    <div class="box start-box">
+      <h1 class="title">Open Source<br>Outside</h1>
+      <p>Open tools, open data and your own servers, for public space and the people who use it.</p>
+      <p class="hint">Click or tap to walk. Drag to turn the camera. Or use WASD and Q / E.</p>
+      <button type="button" class="button button-main" id="start-button">Start</button>
+      <p class="hint" id="loading" hidden>Loading the world…</p>
+      <noscript><p>The world needs JavaScript to run.</p></noscript>
     </div>
+  </section>
+
+  <!-- ===== HUD: what you're doing, and your tally ===== -->
+  <header class="hud hud-top" hidden>
+    <div class="box task">
+      <p class="task-title">Look around</p>
+      <p class="task-text">Find something worn. Fix it, then put it on your map.</p>
+      <p class="tally"><span id="tally-fixed">0</span> fixed, <span id="tally-mapped">0</span> on your map</p>
+    </div>
+    <div class="hud-buttons">
+      <button type="button" class="button" id="board-button" aria-pressed="false">Board <kbd>B</kbd></button>
+      <button type="button" class="button" id="map-button">Map <kbd>M</kbd></button>
+      <button type="button" class="button icon-button" id="theme-button" aria-label="Switch to day">
+        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+          <path d="M5 2h4v1h2v1h1v2h1v4h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V6h1V4h1V3h2z M8 4v8h1v-1h1v-1h1V6h-1V5H9V4z" fill="currentColor" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== DIALOG BOX (bottom middle) =====
+       Used for people talking and for things you can act on.
+       game.js fills in the name, the text and the buttons each time. -->
+  <section class="box dialog" id="dialog" hidden aria-live="polite">
+    <p class="dialog-name" id="dialog-name"></p>
+    <p class="dialog-text" id="dialog-text"></p>
+    <div class="dialog-actions" id="dialog-actions"></div>
+  </section>
+
+  <!-- ===== MAP SCREEN ===== -->
+  <section class="screen map-screen" id="map-screen" hidden>
+    <div class="box map-box">
+      <h2 class="map-title">Your map</h2>
+      <p class="hint">Everywhere you've been. What you put on it is yours.</p>
+      <canvas id="map-canvas" width="480" height="480" aria-label="Your map"></canvas>
+      <p class="map-legend">
+        <span class="dot dot-you"></span> You
+        <span class="dot dot-fixed"></span> Fixed
+        <span class="dot dot-worn"></span> Still worn
+      </p>
+      <div class="dialog-actions">
+        <button type="button" class="button button-main" id="save-map">Save my map</button>
+        <button type="button" class="button" id="close-map">Close <kbd>M</kbd></button>
+>>>>>>> 22436f8 (The 5-minute version: endless 3D world, fix and map things, save your map)
+      </div>
+      <p class="hint" id="save-note"></p>
+    </div>
+<<<<<<< HEAD
     <aside class="status" aria-labelledby="where">
       <h3 id="where">Where we are, honestly</h3>
       <dl>
@@ -219,5 +312,12 @@
 </footer>
 
 <script src="site.js"></script>
+=======
+  </section>
+
+  <!-- Short messages ("Fixed!", "Grass isn't great for skating") pop up here. -->
+  <p class="toast" id="toast" aria-live="polite"></p>
+
+>>>>>>> 22436f8 (The 5-minute version: endless 3D world, fix and map things, save your map)
 </body>
 </html>
