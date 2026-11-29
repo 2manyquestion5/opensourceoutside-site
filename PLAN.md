@@ -24,49 +24,60 @@ change can make the small problems go away.
 | Visitor | Wants | Where |
 |---|---|---|
 | Residents, contributors | Get involved | Squares (events), reports anywhere |
-| Councils, companies | Work with us | "Work with us" |
+| Councils, companies | Work with us | The town hall, "Work with us" |
+| Supporters | Help keep it open | The café, "Support us" |
 | Developers, makers | Build with us | Designs, What's planned |
 
-## How the site works (version 3: Neighbourhoods)
+## How the site works (version 4: the city and its region)
 
-- **An endless world of neighbourhoods.** The world is a grid of cells, one
-  neighbourhood per cell. Each is generated from its own seed: its kind
-  (old centre, river quarter, garden suburb, park edge, workshop strip, new
-  district), name, streets and things. Every one is different, and the same
-  on every visit. Nothing repeats.
+- **One main city, the biggest and richest place.** It's made of quarters
+  that touch (old centre, river quarter, garden suburb, park edge, workshop
+  strip, new district), with a river, a ring road and roads out. Everything
+  you need is in it: the town hall (work with us), the main square (events),
+  the café (support us), a hub in every quarter, and the open designs.
+- **The region around it.** A few towns and villages at uneven distances,
+  connected by roads, footpaths and green corridors. Then countryside that
+  fades into fog. Everything comes from one fixed seed, so it's the same on
+  every visit. No grid.
+- **Soft edges.** Nothing stops you, but past what's mapped the fog thickens,
+  and if you leave the map out there, it drifts gently back to the city.
+- **Slow, earned growth.** At the start the city and the nearest town are
+  mapped. One more place clears on each return visit. You can also send
+  someone to explore from a place's card; you watch them walk the
+  connection into the fog, and the place is mapped when they arrive.
+  Within a visit, only conditions and connections change.
 - **Places, the process and the products are separate.**
-  - Places are the neighbourhoods.
+  - Places are the city's quarters, the towns and the villages.
   - The process is the loop (Notice, Share, Understand, Plan, Fix). It runs
-    inside every neighbourhood. Each report carries a ring of five parts
-    that fill in as it goes. "How it works" explains it once.
-  - Products are things and layers in the world, not districts: reports
-    are the pins, ijs is the hub in every neighbourhood, Routes colours the
-    streets, the Nature network is the green corridors, open designs are
-    the benches and redesigned crossings.
-- **Connections between neighbourhoods** (roads, footpaths, green corridors)
-  have a condition, like the neighbourhoods themselves. Reports about them
-  get fixed and they visibly improve: thin and rose when weak, thick and
-  solid when good. Wear slowly pulls everything down again.
-- **Three zoom levels, one world.** Far: the masterplan (neighbourhoods
-  coloured by condition, and the network between them). Middle: a
-  neighbourhood with its streets, people and reports. Near: objects with
-  labels, which open their design sheets.
-- **Growth.** Five neighbourhoods are mapped at the start. Residents walk to
-  neighbouring ones; walking into an unmapped one maps it. A visitor's area
-  is remembered in their browser. "Start fresh" resets it.
-- **Data first.** Every report is a record (what, where, when it reached each
-  step). Every chart and condition is calculated from records, so real data
-  can replace the examples later.
-- **People are the puzzle pieces.** One notices, the hub shares and plans,
-  a crew walks out from the hub and fixes. You never know where anyone
-  will go next. All people and reports are labelled as examples.
-- **The roadmap lives in the world.** "What's planned" lists each tool, says
-  where it shows up in the world, and makes those places glow while open.
-- **Randomness in the content, never in the structure.** Neighbourhoods and
-  events vary; the loop, the colours and the status rules don't.
-- **Small live graphics everywhere, nothing overdone.** Condition rings next
-  to names, pulses at hubs, report rings, the stream chart and queue in
-  "How it works", the Routes chart in each neighbourhood.
+    in every area. Each report carries a ring of five parts that fill in.
+  - Products are things in the world: reports are the pins, ijs is the hub
+    in every area, Routes colours the streets, the Nature network is the
+    green corridors, open designs are the benches and raised crossings.
+- **Cause and effect is visible.** When someone notices something, a line
+  and their name connect them to the pin for a moment. A crew's way from
+  the hub is drawn while it walks. A fix glows briefly.
+- **A map key** (bottom right) that changes with the zoom level, so it only
+  explains what you can see. "How it works" explains how to read the map.
+- **Three zoom levels, one world.** Far: the masterplan (quarters and places
+  coloured by condition, and the network). Middle: streets, people and
+  reports. Near: objects with labels, which open their design sheets.
+- **Data first.** Every report is a record; every chart and condition is
+  calculated from records, so real data can replace the examples later.
+- **Calm.** Fewer people, uneven but slow reports. Something to leave on a
+  screen, not something that runs away from you.
+
+## Money
+
+Open source, and people should want to send money. Four ways, all in
+"Support us" (also the café on the main square and the coffee button in
+the intro):
+- Buy us a coffee (one-off) and support monthly: a donation page
+  (Ko-fi, Liberapay or Open Collective; set `DONATE` in script.js). Until
+  that exists, the buttons send an email.
+- Sponsor something specific: an event, a design, a feature.
+- Hire us: "Work with us" lists what we do for councils and companies.
+One gentle nudge per visit, after a visitor's own report is fixed. Never a
+pop-up, never blocking anything.
 
 ## Open designs
 
@@ -102,10 +113,12 @@ Placeholders for now, labelled as examples:
   roadmap plots inside districts, small live graphics.
 - Version 3: the five districts and the repeated tile are gone. Generated
   neighbourhoods, connections that improve, three zoom levels, open designs.
+- Version 4: one main city with quarters, a region fading into fog, slow
+  growth, a map key, visible cause and effect, support and the café.
 
 ## Later rounds (grow, don't replace)
 
-1. Your own neighbourhood: claim an empty one at the edge, name it, and place
+1. Your own neighbourhood: claim a village in the region, name it, and place
    designs from the library.
 2. Real designs replacing the placeholders, and more of them.
 3. Real events and workshops, run together with councils where public

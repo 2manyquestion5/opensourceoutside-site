@@ -1,13 +1,15 @@
 <!DOCTYPE html>
 <!--
-  Open Source Outside: version 3 of the city, "Neighbourhoods". See PLAN.md.
+  Open Source Outside: version 4 of the city, "The city and its region". See PLAN.md.
 
-  An endless world of neighbourhoods. Every one is generated from its own
-  number (a "seed"), so each is different but stays the same every visit.
-  Connections run between them. People notice things, the loop (Notice,
-  Share, Understand, Plan, Fix) runs inside every neighbourhood, and fixes
-  make neighbourhoods and their connections better. Zoom out for the
-  masterplan, zoom in to see how things are made.
+  One main city, made of quarters that touch, with everything in it: the
+  town hall, the square, the café, hubs and open designs. Around it a few
+  towns and villages, then countryside fading into fog. Everything is
+  generated from fixed numbers ("seeds"), so it's the same on every visit.
+  People notice things, the loop (Notice, Share, Understand, Plan, Fix)
+  runs in every area, and fixes make places and connections better.
+  The map clears slowly: one new place per visit, or when you send
+  someone to explore.
 
   Files:
   - index.html (this file): structure and all fixed text, one <article> per card.
@@ -30,7 +32,7 @@
 <body>
 
   <!-- ===== The world ===== -->
-  <main class="map" tabindex="0" aria-label="A world of neighbourhoods. Drag to move, scroll to zoom, click a neighbourhood's name to open it, click inside a neighbourhood to add a report.">
+  <main class="map" tabindex="0" aria-label="The city and its region. Drag to move, scroll to zoom, click a name to open it, click anywhere in a mapped area to add a report.">
     <svg class="map-svg" aria-hidden="true"></svg>
   </main>
 
@@ -40,6 +42,7 @@
     <p class="sentence">Places get better when people get involved. So everything here is open: the tools, the events and the skills to shape the spaces we share.</p>
     <div class="hello-actions">
       <button class="btn btn-main follow" type="button">Follow a report</button>
+      <a class="btn donate" href="#support">Buy us a coffee</a>
       <p class="impact" hidden></p>
     </div>
     <p class="citystats"><span class="stats-text"></span> <button class="linkish fresh" type="button">Start fresh</button></p>
@@ -53,6 +56,14 @@
     <button type="button" data-level="mid" aria-pressed="true">Neighbourhood</button>
     <button type="button" data-level="near" aria-pressed="false">Objects</button>
   </div>
+
+  <!-- ===== The map key: script.js fills it for the zoom level you're on ===== -->
+  <button class="key-btn" type="button" aria-expanded="false" aria-controls="key">Key</button>
+  <section class="key" id="key" aria-label="Map key" hidden>
+    <p class="key-title"></p>
+    <ul class="key-list"></ul>
+    <p class="key-foot">In cards and the roadmap: solid is built, dashed is being built, dotted is planned.</p>
+  </section>
 
   <!-- ===== Live feed: what's happening right now ===== -->
   <div class="feed" aria-live="polite" aria-label="What's happening"></div>
@@ -74,8 +85,10 @@
       <div class="meter"><span class="meter-fill"></span></div>
       <p class="small hood-meter-text"></p>
       <ul class="list hood-facts"></ul>
-      <p class="road-tool">Connections</p>
+      <p class="road-tool hood-links-title">Connections</p>
       <div class="hood-links"></div>
+      <button class="btn explore" type="button" hidden>Send someone to explore</button>
+      <p class="small explore-note" hidden></p>
       <div class="try">
         <p class="try-title" id="mode-label">Try it: show the streets here for</p>
         <div class="choice" role="group" aria-labelledby="mode-label">
@@ -87,7 +100,7 @@
         <p class="readout" data-out="routes"></p>
         <p class="example">Routes, with example data. Works in every neighbourhood.</p>
       </div>
-      <p class="example">An example neighbourhood, generated. Real places come with real data.</p>
+      <p class="example">An example place, generated. Real places come with real data.</p>
     </article>
 
     <article class="place" id="how" data-title="How it works" data-layer="brand" data-status="now" hidden>
@@ -104,6 +117,8 @@
       </ul>
       <p class="small">Solid is built, dashed is being built, dotted is planned.</p>
       <p>When the same spot keeps breaking, the answer isn't another repair. If something needs that much maintenance, it was badly designed, so it gets redesigned.</p>
+      <p class="road-tool">How to read the map</p>
+      <p>Zoomed out you see the masterplan: every place coloured by its condition, and the roads, footpaths and green corridors between them. In the middle you see streets, people and reports. Close up you see objects, and each one opens its open design. The <button class="linkish open-key" type="button">map key</button> shows what every symbol means at the level you're on.</p>
       <div class="try">
         <p class="try-title">Where every report is right now</p>
         <div class="chart" data-chart="stream"></div>
@@ -224,9 +239,47 @@
       <p class="kicker">Councils and companies</p>
       <h2>Work with us</h2><span class="mark" aria-hidden="true"></span>
       <p class="lead">We help councils, organisations and neighbourhoods put these tools to work on their own places, and turn what people notice into decisions that hold up.</p>
-      <p>Everything is open source. You can keep using it, change it and host it yourself, with or without us.</p>
+      <p class="sheet-h">What we can do for you</p>
+      <ul class="small-list">
+        <li>Set up the tools for your place, on your own servers</li>
+        <li>Find out where your streets and green spaces fall short, with data you can check</li>
+        <li>Run public events: clean-ups, planning walks and learn-to-fix workshops</li>
+        <li>Design street furniture and street patterns, published openly</li>
+      </ul>
+      <p>Everything is open source. You can keep using it, change it and host it yourself, with or without us. Paid work is how we keep it that way.</p>
       <p><a class="mail" href="mailto:hello@opensourceoutside.org">hello@opensourceoutside.org</a></p>
       <p class="small">This site is open source too. <a href="https://github.com/2manyquestion5/opensourceoutside-site">Here's the code</a>.</p>
+    </article>
+
+    <article class="place" id="support" data-title="Support us" data-layer="care" data-status="now" hidden>
+      <p class="kicker">Support</p>
+      <h2>Keep it open</h2><span class="mark" aria-hidden="true"></span>
+      <p class="lead">Everything here is free to use, change and host yourself. If it's useful to you, or you just like the idea, you can help keep it that way.</p>
+      <div class="support-options">
+        <div class="support-option">
+          <p class="event-title">Buy us a coffee</p>
+          <p>A one-off thank you, any amount.</p>
+          <a class="btn btn-main donate" href="#support">Buy us a coffee</a>
+        </div>
+        <div class="support-option">
+          <p class="event-title">Support every month</p>
+          <p>Steady support lets us plan events and keep tools maintained, not just built.</p>
+          <a class="btn donate" href="#support">Support monthly</a>
+        </div>
+        <div class="support-option">
+          <p class="event-title">Sponsor something specific</p>
+          <p>An event in your neighbourhood, a design, or a feature you need.</p>
+          <a class="btn mail-btn" href="mailto:hello@opensourceoutside.org?subject=Sponsoring%20something">Get in touch</a>
+        </div>
+        <div class="support-option">
+          <p class="event-title">Hire us</p>
+          <p>For councils, organisations and companies.</p>
+          <button class="btn" type="button" data-open="townhall">Work with us</button>
+        </div>
+      </div>
+      <p class="sheet-h">What it pays for</p>
+      <ul class="small-list"><li>Time to build and maintain the tools</li><li>Events and workshops, and their materials</li><li>Building and testing open designs</li><li>Hosting</li></ul>
+      <p class="small">You'll find the café on the main square too.</p>
     </article>
 
     <article class="place" id="planned" data-title="What's planned" data-layer="brand" data-status="next" hidden>

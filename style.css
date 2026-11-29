@@ -90,7 +90,8 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
 .h-good   { stroke: var(--nature); }
 .h-unknown { fill: url(#open); stroke: var(--faint); stroke-width: 3; stroke-dasharray: 3 14; stroke-linecap: round; opacity: 0.8; }
 .h-wash   { opacity: 0; transition: opacity 0.4s; }               /* the masterplan colour, zoomed out */
-.h-wash.h-weak { fill: var(--problem); stroke: none; } .h-wash.h-fair { fill: var(--faint); stroke: none; } .h-wash.h-good { fill: var(--nature); stroke: none; }
+.h-wash.h-weak { fill: var(--problem); } .h-wash.h-fair { fill: var(--faint); } .h-wash.h-good { fill: var(--nature); }
+.h-wash { stroke: var(--ground); stroke-width: 14; stroke-dasharray: none; }
 .h-name   { fill: var(--bright); font: 800 46px "Archivo", sans-serif; font-stretch: 112%; letter-spacing: -0.5px; }
 .h-type   { fill: var(--muted); font: 600 22px "Archivo", sans-serif; }
 .h-name, .h-type, .h-far, .t-label { paint-order: stroke; stroke: var(--district); stroke-width: 8px; stroke-linejoin: round; }
@@ -132,10 +133,29 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
 .r-seg  { fill: none; stroke: var(--rule); stroke-width: 5; }
 .r-seg.on { stroke: var(--layer); }
 
+/* The city: quarters that touch, a town hall, a café */
+.q-edge   { fill: none; stroke: var(--faint); stroke-width: 3; stroke-dasharray: 2 10; stroke-linecap: round; opacity: 0.7; }
+.q-name   { fill: var(--bright); font: 800 34px "Archivo", sans-serif; font-stretch: 112%; }
+.v-name   { fill: var(--bright); font: 800 30px "Archivo", sans-serif; font-stretch: 112%; }
+.city-far { fill: var(--bright); font: 900 210px "Archivo", sans-serif; font-stretch: 125%; opacity: 0; transition: opacity 0.4s; }
+.t-hall   { fill: var(--district); stroke: var(--accent); stroke-width: 4; stroke-linejoin: round; }
+.t-cafe   { fill: var(--care); }
+.t-steam  { fill: none; stroke: var(--care); stroke-width: 3; stroke-linecap: round; }
+.c-ring   { stroke: var(--street-major); stroke-width: 14; fill: none; }
+/* Fog: the unexplored region. A gradient that clears round what you've mapped. */
+.fog      { pointer-events: none; }
+.u-place  { fill: var(--district); stroke: var(--faint); stroke-width: 3; stroke-dasharray: 3 14; stroke-linecap: round; }
+/* Cause and effect: who noticed, where the crew walks, where a fix landed */
+.tr-line  { stroke: var(--text); stroke-width: 2; stroke-dasharray: 3 5; opacity: 0.8; }
+.tr-tag   { fill: var(--bright); font: 700 18px "Archivo", sans-serif; paint-order: stroke; stroke: var(--ground); stroke-width: 6px; }
+.tr-path  { fill: none; stroke: var(--furniture); stroke-width: 3; stroke-dasharray: 6 8; opacity: 0.8; }
+.tr-glow  { fill: none; stroke: var(--nature); stroke-width: 4; }
+
 /* Zoom levels. Far: the masterplan. Mid: streets and life. Near: objects with labels. */
 .z-far .lvl-mid, .z-far .lvl-detail { display: none; }
 .z-far .h-wash { opacity: 0.28; }
-.z-far .h-far { opacity: 1; }
+.z-far .h-far, .z-far .city-far { opacity: 1; }
+.z-far .q-name, .z-far .v-name, .z-far .q-edge { display: none; }
 .z-far .h-name, .z-far .h-type, .z-far .ring, .z-far .ring-bg, .z-far .h-ask { display: none; }
 .z-far .l-good { stroke-width: 30; } .z-far .l-fair { stroke-width: 16; } .z-far .l-weak, .z-far .l-unknown { stroke-width: 9; }
 .z-near .t-label { opacity: 1; }
@@ -166,6 +186,16 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
 .levels { position: fixed; z-index: 4; top: 3.8rem; right: 1rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; }
 .levels button { font: inherit; font-size: 0.82rem; font-weight: 650; color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 999px; padding: 0.2rem 0.7rem; cursor: pointer; }
 .levels button[aria-pressed="true"] { color: var(--bright); border-color: var(--accent); }
+/* The map key */
+.key-btn { position: fixed; z-index: 5; right: 1rem; bottom: 1rem; font: inherit; font-size: 0.9rem; font-weight: 700; color: var(--text); background: var(--panel); border: 1px solid var(--faint); border-radius: 999px; padding: 0.3rem 0.9rem; cursor: pointer; }
+.key-btn[aria-expanded="true"], .key-btn:hover { border-color: var(--accent); color: var(--bright); }
+.key { position: fixed; z-index: 7; right: 1rem; bottom: 3.6rem; width: min(19rem, calc(100% - 2rem)); max-height: calc(100% - 5rem); overflow-y: auto; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 0.8rem 0.9rem 0.5rem; }
+.key[hidden] { display: none; }
+.key-title { margin: 0 0 0.4rem; font-weight: 800; color: var(--bright); }
+.key-list { list-style: none; margin: 0; padding: 0; }
+.key-list li { display: grid; grid-template-columns: 2.6rem 1fr; gap: 0.6rem; align-items: center; padding: 0.22rem 0; font-size: 0.86rem; line-height: 1.3; }
+.key-list svg { width: 2.6rem; height: 1.6rem; overflow: visible; }
+.key-foot { margin: 0.5rem 0 0.2rem; font-size: 0.78rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 0.45rem; }
 .card-open .levels { display: none; }
 
 /* ---------- Live feed ---------- */
@@ -228,6 +258,13 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
 .list .tag { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
 .list .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--care); transition: width 0.4s; }
 .empty { color: var(--muted); font-size: 0.9rem; }
+.explore { margin: 0.2rem 0 0.8rem; }
+/* Support */
+.support-options { display: grid; gap: 0.6rem; margin: 0.3rem 0 0.8rem; }
+.support-option { background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; padding: 0.75rem 0.9rem; }
+.support-option p { margin: 0 0 0.45rem; }
+.support-option .btn { display: inline-block; text-decoration: none; }
+.hello-actions .donate { text-decoration: none; }
 .road-items.steps { margin-bottom: 0.4rem; }
 .road-items.steps li { align-items: start; } .road-items.steps li::before { margin-top: 0.7rem; }
 .road-where { font-size: 0.82rem; color: var(--muted); margin: 0.1rem 0 0 2.6rem !important; }
@@ -282,6 +319,8 @@ a { color: var(--accent); text-decoration-thickness: 2px; text-underline-offset:
   .places { left: 0.6rem; right: 0; bottom: 0.6rem; }
   .report-form { width: calc(100% - 1.2rem); }
   .levels { top: auto; bottom: 3.6rem; right: 0.6rem; flex-direction: row; }
+  .key-btn { right: auto; left: 0.6rem; bottom: 3.6rem; padding: 0.2rem 0.7rem; font-size: 0.82rem; }
+  .key { right: 0.6rem; left: 0.6rem; width: auto; bottom: 6.2rem; max-height: 50%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
