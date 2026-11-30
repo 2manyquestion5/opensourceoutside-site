@@ -84,23 +84,163 @@ function naturalHeight(x, z) {
   return (layeredNoise(x * 0.018 + 100, z * 0.018 + 100) - 0.45) * 22;
 }
 
-// The road runs east–west along z = 0, forever. It follows a calmer version of the land and
-// never dips under water (where the land does, the road becomes a raised causeway).
-function roadHeight(x) {
-  const out = Math.max(0.5, naturalHeight(x, 0) * 0.45 + 1);
-  return mix(TOWN.height, out, smoothstep(20, 40, Math.abs(x))); // flat where it passes the town
+// Mountains. A very slow noise decides WHERE mountain ranges are (the "mask", 0 = none, 1 = full
+// mountains). A faster, rougher noise decides the peaks inside them. Outside the mask the land is
+// exactly as before, so most of the world stays gentle.
+function mountainMask(x, z) {
+  return smoothstep(0.55, 0.72, noise(x * 0.004 + 50, z * 0.004 + 50));
 }
 
-// The real ground height: nature, flattened where the town is, flattened where the road is.
+// The land as nature made it, mountains included. No roads, no town yet.
+function landHeight(x, z) {
+  const m = mountainMask(x, z);
+  const peaks = m > 0 ? layeredNoise(x * 0.035 + 20, z * 0.035 + 20) * 38 * m : 0;
+  return naturalHeight(x, z) + peaks;
+}
+
+// How high a road WANTS to be at (x, z): a calm version of the land. It only uses the slow
+// noise (half as tall) and a gentle rise for the mountain mask, never the sharp peaks. So in
+// the mountains a road sits in a cutting (a pass), and it never goes under water (a bridge).
+function roadLevel(x, z) {
+  let h = naturalHeight(x, z) * 0.5 + 1 + mountainMask(x, z) * 9;
+  h = Math.max(WATER_LEVEL + 0.9, h);
+  const toTown = Math.hypot(x - TOWN.x, z - TOWN.z);
+  return mix(TOWN.height, h, smoothstep(20, 45, toTown));   // flat in town
+}
+
+/* --- The road network ---
+   The world is split into road cells of CELL × CELL. Cell (0, 0) is centred on the town.
+   Every cell has 4 edges, and each edge is SHARED with the neighbouring cell. Whether a road
+   crosses an edge, where along the edge, and how high, is worked out from the edge's own
+   position only. So both cells always get the same answer, whichever is built first: roads
+   never stop at a border. Inside a cell, each road edge gets a curved piece to the cell's middle.
+
+   Main roads: every MAIN_EVERY-th row and column of edges always has a road, so there is
+   always a road that goes on forever. Other edges are a coin flip (side roads), and side roads
+   are left out where they'd start in water or in the mountains. */
+const CELL = 32;
+const MAIN_EVERY = 4;
+const SIDE_CHANCE = 0.4;
+const OX = TOWN.x - CELL / 2;   // where cell (0, 0) starts, so its middle is the town
+const OZ = TOWN.z - CELL / 2;
+
+function mod(a, n) { return ((a % n) + n) % n; }   // % that stays positive for negative numbers
+
+// The edge on the west side of cell (i, j), shared with cell (i - 1, j). Roads crossing it run east–west.
+function edgeWest(i, j) {
+  const main = mod(j, MAIN_EVERY) === 0;
+  const town = j === 0 && (i === 0 || i === 1);
+  const t = town ? 0.5 : 0.3 + 0.4 * hash(i * 7 + 1, j * 13 + 5);   // where along the edge
+  return makeEdge(OX + i * CELL, OZ + (j + t) * CELL, main, hash(i * 3 + 11, j * 5 + 17));
+}
+
+// The edge on the north side of cell (i, j), shared with cell (i, j - 1). Roads crossing it run north–south.
+function edgeNorth(i, j) {
+  const main = mod(i, MAIN_EVERY) === 0;
+  const town = i === 0 && (j === 0 || j === 1);
+  const t = town ? 0.5 : 0.3 + 0.4 * hash(i * 11 + 3, j * 7 + 9);
+  return makeEdge(OX + (i + t) * CELL, OZ + j * CELL, main, hash(i * 5 + 23, j * 3 + 29));
+}
+
+function makeEdge(x, z, main, coin) {
+  let on = main || coin < SIDE_CHANCE;
+  if (!main && (landHeight(x, z) < WATER_LEVEL + 0.3 || mountainMask(x, z) > 0.3)) on = false;
+  return on ? { x: x, z: z, h: roadLevel(x, z), main: main } : null;
+}
+
+// A cell's road pieces. Pure calculation, but kept in a Map because heightAt asks a lot.
+const cellCache = new Map();
+function roadCell(i, j) {
+  const key = i + "," + j;
+  if (cellCache.has(key)) return cellCache.get(key);
+  if (cellCache.size > 3000) cellCache.clear();
+
+  const town = i === 0 && j === 0;
+  const cx = OX + (i + 0.5) * CELL + (town ? 0 : (hash(i * 17, j * 19) - 0.5) * 10);
+  const cz = OZ + (j + 0.5) * CELL + (town ? 0 : (hash(i * 23, j * 29) - 0.5) * 10);
+  const centre = { x: cx, z: cz, h: roadLevel(cx, cz) };
+
+  // Each edge with the direction pointing INTO this cell, so the piece leaves the edge straight.
+  const sides = [
+    { edge: edgeWest(i, j), ix: 1, iz: 0 },
+    { edge: edgeWest(i + 1, j), ix: -1, iz: 0 },
+    { edge: edgeNorth(i, j), ix: 0, iz: 1 },
+    { edge: edgeNorth(i, j + 1), ix: 0, iz: -1 },
+  ];
+  const pieces = [];
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  sides.forEach(function (s) {
+    const e = s.edge;
+    if (!e) return;
+    // A curve from the edge to the middle (a quadratic Bézier: start, a pull point, end).
+    // The pull point lies straight in from the edge, so the road crosses the border at a right
+    // angle on both sides, and the two cells' pieces join without a kink.
+    const px = e.x + s.ix * 10;
+    const pz = e.z + s.iz * 10;
+    const points = [];
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
+      const x = a * e.x + b * px + c * cx;
+      const z = a * e.z + b * pz + c * cz;
+      points.push({ x: x, z: z, h: mix(e.h, centre.h, smoothstep01(t)) });
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
+    }
+    pieces.push({ points: points, main: e.main });
+  });
+  const cell = { i: i, j: j, centre: centre, pieces: pieces, minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ };
+  cellCache.set(key, cell);
+  return cell;
+}
+
+// The nearest road to (x, z): how far away it is, and how high the road is there.
+function roadQuery(x, z) {
+  const ci = Math.floor((x - OX) / CELL);
+  const cj = Math.floor((z - OZ) / CELL);
+  let best = { dist: Infinity, h: 0, main: false };
+  for (let dj = -1; dj <= 1; dj++) {
+    for (let di = -1; di <= 1; di++) {
+      const cell = roadCell(ci + di, cj + dj);
+      // Skip cells whose roads are nowhere near (checks a box around all their pieces).
+      if (x < cell.minX - 9 || x > cell.maxX + 9 || z < cell.minZ - 9 || z > cell.maxZ + 9) continue;
+      cell.pieces.forEach(function (piece) {
+        const p = piece.points;
+        for (let k = 0; k < p.length - 1; k++) {
+          // Distance from the point to the segment p[k] → p[k+1].
+          const sx = p[k + 1].x - p[k].x, sz = p[k + 1].z - p[k].z;
+          const len2 = sx * sx + sz * sz || 1;
+          const t = Math.min(1, Math.max(0, ((x - p[k].x) * sx + (z - p[k].z) * sz) / len2));
+          const d = Math.hypot(x - (p[k].x + sx * t), z - (p[k].z + sz * t));
+          if (d < best.dist) best = { dist: d, h: mix(p[k].h, p[k + 1].h, t), main: piece.main };
+        }
+      });
+    }
+  }
+  return best;
+}
+
+// The real ground height: the land, flattened where the town is, and pulled to the road next to
+// roads (cuttings through hills, embankments in dips). Over water the land is left alone, and
+// the road stays up on its own: a bridge.
 function heightAt(x, z) {
-  let h = naturalHeight(x, z);
+  let h = landHeight(x, z);
   const toTown = Math.hypot(x - TOWN.x, z - TOWN.z);
   h = mix(TOWN.height, h, smoothstep(TOWN.radius, TOWN.radius + 14, toTown));
-  h = mix(roadHeight(x), h, smoothstep(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 5, Math.abs(z)));
+  const road = roadQuery(x, z);
+  if (road.dist < ROAD_HALF_WIDTH + 6 && h > WATER_LEVEL - 0.5) {
+    h = mix(road.h, h, smoothstep(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 6, road.dist));
+  }
   return h;
 }
 
-function onRoad(x, z) { return Math.abs(z) < ROAD_HALF_WIDTH; }
+function onRoad(x, z) { return roadQuery(x, z).dist < ROAD_HALF_WIDTH; }
+
+// Where your feet go: on the road surface if you're on a road (also on bridges), else the ground.
+function standHeight(x, z) {
+  const road = roadQuery(x, z);
+  return road.dist < ROAD_HALF_WIDTH ? road.h + 0.08 : heightAt(x, z);
+}
 
 
 /* ===== 2. THINGS =====
@@ -226,6 +366,7 @@ const scene = new THREE.Scene();
 // Colour of a ground triangle by its height: sand at the water's edge, two greens, rock up high.
 function groundColour(h, x, z) {
   if (h < WATER_LEVEL + 0.35) return new THREE.Color("#d9c38f");
+  if (h > 22) return new THREE.Color("#eef0f6");   // snow on the peaks
   if (h > 9) return new THREE.Color("#8b8299");
   return new THREE.Color(noise(x * 0.15, z * 0.15) > 0.5 ? "#7fae5a" : "#6c9c4c");
 }
@@ -250,7 +391,7 @@ function buildChunk(cx, cz) {
     const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3 + x0 + CHUNK / 2;
     const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
     const z = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3 + z0 + CHUNK / 2;
-    const c = Math.abs(z) < ROAD_HALF_WIDTH + 1.2 ? new THREE.Color("#8a7660") : groundColour(y, x, z);
+    const c = y > WATER_LEVEL + 0.2 && roadQuery(x, z).dist < ROAD_HALF_WIDTH + 1.2 ? new THREE.Color("#8a7660") : groundColour(y, x, z);
     for (let k = 0; k < 3; k++) colours.set([c.r, c.g, c.b], (i + k) * 3);
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colours, 3));
@@ -260,25 +401,62 @@ function buildChunk(cx, cz) {
   ground.receiveShadow = true;
   group.add(ground);
 
-  // --- The road, in the row of chunks it runs through: a dark strip with a dashed middle line. ---
-  if (cz === 0) {
-    const strip = [];
-    for (let x = x0; x < x0 + CHUNK; x += 2) {
-      const a = roadHeight(x) + 0.06;
-      const b = roadHeight(x + 2) + 0.06;
-      // two triangles per 2-unit step, as a flat list of corner positions
-      strip.push(x, a, -ROAD_HALF_WIDTH, x, a, ROAD_HALF_WIDTH, x + 2, b, ROAD_HALF_WIDTH);
-      strip.push(x, a, -ROAD_HALF_WIDTH, x + 2, b, ROAD_HALF_WIDTH, x + 2, b, -ROAD_HALF_WIDTH);
-      if ((x / 2) % 2 === 0) group.add(part(BOX(1.2, 0.02, 0.14), "#f5dd86", x + 1, (a + b) / 2 + 0.02, 0));
+  // --- Roads: the road cells whose middle lies in this chunk are drawn here. ---
+  // Each piece becomes a ribbon: two corners per point, left and right of the road's centre line.
+  const roadMeshes = [];
+  for (let j = cz - 1; j <= cz + 2; j++) {
+    for (let i = cx - 1; i <= cx + 2; i++) {
+      const cell = roadCell(i, j);
+      const m = cell.centre;
+      if (m.x < x0 || m.x >= x0 + CHUNK || m.z < z0 || m.z >= z0 + CHUNK) continue;
+      cell.pieces.forEach(function (piece) {
+        const p = piece.points;
+        const strip = [];
+        const sides = p.map(function (pt, k) {
+          // Sideways direction: at right angles to the way the road runs at this point.
+          const a = p[Math.max(0, k - 1)], b = p[Math.min(p.length - 1, k + 1)];
+          const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+          const sx = -(b.z - a.z) / len * ROAD_HALF_WIDTH, sz = (b.x - a.x) / len * ROAD_HALF_WIDTH;
+          return { lx: pt.x + sx, lz: pt.z + sz, rx: pt.x - sx, rz: pt.z - sz, y: pt.h + 0.08 };
+        });
+        for (let k = 0; k < sides.length - 1; k++) {
+          const s = sides[k], t = sides[k + 1];
+          strip.push(s.lx, s.y, s.lz, s.rx, s.y, s.rz, t.rx, t.y, t.rz);
+          strip.push(s.lx, s.y, s.lz, t.rx, t.y, t.rz, t.lx, t.y, t.lz);
+          const mx = (p[k].x + p[k + 1].x) / 2, mz = (p[k].z + p[k + 1].z) / 2;
+          // Main roads get a dashed middle line.
+          if (piece.main && k % 2 === 0) {
+            const dash = part(BOX(0.14, 0.02, 1.0), "#f5dd86", mx, (s.y + t.y) / 2 + 0.02, mz);
+            dash.rotation.y = Math.atan2(p[k + 1].x - p[k].x, p[k + 1].z - p[k].z);
+            group.add(dash);
+          }
+          // A bridge: where the land under the road is water, add posts down into it.
+          if (k % 3 === 0 && landHeight(mx, mz) < WATER_LEVEL) {
+            const deck = (s.y + t.y) / 2;
+            const bottom = landHeight(mx, mz);
+            [[s.lx, s.lz], [s.rx, s.rz]].forEach(function (c) {
+              group.add(part(BOX(0.4, deck - bottom, 0.4), "#6a5d8a", c[0], (deck + bottom) / 2, c[1]));
+            });
+          }
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", new THREE.Float32BufferAttribute(strip, 3));
+        geometry.computeVertexNormals();
+        const road = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: "#3a3150", side: THREE.DoubleSide }));
+        road.receiveShadow = true;
+        road.userData.chunk = cx + "," + cz;
+        group.add(road);
+        groundMeshes.push(road);
+        roadMeshes.push(road);
+      });
+      // Where pieces meet in the middle, a round patch hides the joins.
+      if (cell.pieces.length > 1) {
+        const patch = part(new THREE.CylinderGeometry(ROAD_HALF_WIDTH * 1.2, ROAD_HALF_WIDTH * 1.2, 0.1, 12), "#3a3150", m.x, m.h + 0.04, m.z);
+        patch.userData.chunk = cx + "," + cz;
+        group.add(patch);
+        groundMeshes.push(patch);
+      }
     }
-    const roadGeometry = new THREE.BufferGeometry();
-    roadGeometry.setAttribute("position", new THREE.Float32BufferAttribute(strip, 3));
-    roadGeometry.computeVertexNormals();
-    const road = new THREE.Mesh(roadGeometry, paint("#3a3150"));
-    road.receiveShadow = true;
-    group.add(road);
-    groundMeshes.push(road);
-    road.userData.chunk = cx + "," + cz;
   }
 
   // --- Trees and rocks: tried at 60 spots, kept where the land suits them. ---
@@ -287,7 +465,7 @@ function buildChunk(cx, cz) {
     const x = x0 + hash(cx * 61 + i, cz * 37) * CHUNK;
     const z = z0 + hash(cz * 59 + i, cx * 41) * CHUNK;
     const h = heightAt(x, z);
-    if (h < WATER_LEVEL + 0.6 || Math.abs(z) < ROAD_HALF_WIDTH + 4) continue;
+    if (h < WATER_LEVEL + 0.6 || roadQuery(x, z).dist < ROAD_HALF_WIDTH + 4) continue;
     if (Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.radius + 4) continue;
     const forest = noise(x * 0.04 + 7, z * 0.04 + 3);
     if (h > 9 && hash(i, cx + cz) > 0.7) {
@@ -304,20 +482,36 @@ function buildChunk(cx, cz) {
     }
   }
 
-  // --- Worn things: a pothole on the road, a bench beside it, a trail post out in nature. ---
+  // --- Worn things: a pothole on a road, a bench beside a main road, a trail post out in nature. ---
+  // Potholes and benches go on the road pieces of the cells drawn in this chunk.
   const found = [];
-  if (cz === 0 && hash(cx, 77) < 0.55) {
-    found.push({ type: "pothole", x: x0 + 8 + hash(cx, 78) * 16, z: (hash(cx, 79) - 0.5) * 2 });
+  const localPieces = [];
+  for (let j = cz - 1; j <= cz + 2; j++) {
+    for (let i = cx - 1; i <= cx + 2; i++) {
+      const cell = roadCell(i, j);
+      const m = cell.centre;
+      if (m.x >= x0 && m.x < x0 + CHUNK && m.z >= z0 && m.z < z0 + CHUNK) localPieces.push.apply(localPieces, cell.pieces);
+    }
   }
-  if (cz === 0 && hash(cx, 81) < 0.4 && Math.abs(cx) > 0) {
-    const x = x0 + 4 + hash(cx, 82) * 24;
-    const side = hash(cx, 83) < 0.5 ? -1 : 1;
-    found.push({ type: "bench", x: x, z: side * (ROAD_HALF_WIDTH + 1.8), turn: side > 0 ? Math.PI : 0 });
+  if (localPieces.length && hash(cx, cz * 77) < 0.55) {
+    const piece = localPieces[Math.floor(hash(cx * 78, cz) * localPieces.length)];
+    const pt = piece.points[4 + Math.floor(hash(cx, cz * 79) * 5)];
+    if (landHeight(pt.x, pt.z) > WATER_LEVEL) found.push({ type: "pothole", x: pt.x, z: pt.z });
   }
-  if (cz !== 0 && hash(cx * 3, cz * 5) < 0.45) {
+  const mains = localPieces.filter(function (p) { return p.main; });
+  if (mains.length && hash(cx * 81, cz) < 0.4 && !(cx === 0 && cz === -1)) {
+    const p = mains[0].points;
+    const a = p[5], b = p[7];
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const side = hash(cx, cz * 83) < 0.5 ? -1 : 1;
+    const ox = -(b.z - a.z) / len * side, oz = (b.x - a.x) / len * side;   // sideways, away from the road
+    const x = p[6].x + ox * (ROAD_HALF_WIDTH + 1.8), z = p[6].z + oz * (ROAD_HALF_WIDTH + 1.8);
+    if (heightAt(x, z) > WATER_LEVEL + 0.3) found.push({ type: "bench", x: x, z: z, turn: Math.atan2(-ox, -oz) });
+  }
+  if (hash(cx * 3, cz * 5) < 0.45) {
     const x = x0 + 6 + hash(cx, cz * 7) * 20;
     const z = z0 + 6 + hash(cz, cx * 7) * 20;
-    if (heightAt(x, z) > WATER_LEVEL + 0.6) found.push({ type: "post", x: x, z: z });
+    if (heightAt(x, z) > WATER_LEVEL + 0.6 && roadQuery(x, z).dist > 8) found.push({ type: "post", x: x, z: z });
   }
   const chunkItems = found.map(function (f) {
     const item = { id: f.type + ":" + cx + "," + cz, type: f.type, x: f.x, z: f.z, turn: f.turn || 0, group: null };
@@ -330,7 +524,7 @@ function buildChunk(cx, cz) {
   scene.add(group);
   groundMeshes.push(ground);
   ground.userData.chunk = cx + "," + cz;
-  chunks.set(cx + "," + cz, { group: group, ground: ground, items: chunkItems });
+  chunks.set(cx + "," + cz, { group: group, ground: ground, items: chunkItems, roads: roadMeshes });
 }
 
 // (Re)build an item's shapes, worn or fixed depending on the save.
@@ -338,7 +532,7 @@ function placeItem(item) {
   const parent = item.group && item.group.parent;
   if (item.group && parent) parent.remove(item.group);
   item.group = buildItem(item.type, !save.fixed.includes(item.id));
-  const y = item.type === "pothole" ? roadHeight(item.x) + 0.06 : heightAt(item.x, item.z);
+  const y = item.type === "pothole" ? roadQuery(item.x, item.z).h + 0.08 : heightAt(item.x, item.z);
   item.group.position.set(item.x, y, item.z);
   item.group.rotation.y += item.turn;
   item.group.userData.itemId = item.id;
@@ -353,6 +547,7 @@ function removeChunk(key) {
   // Free the ground's memory on the graphics card (shared shapes and colours are kept).
   chunk.ground.geometry.dispose();
   chunk.ground.material.dispose();
+  chunk.roads.forEach(function (r) { r.geometry.dispose(); r.material.dispose(); });
   for (let i = groundMeshes.length - 1; i >= 0; i--) {
     if (groundMeshes[i].userData.chunk === key) groundMeshes.splice(i, 1);
   }
@@ -416,9 +611,9 @@ function buildTown() {
   // The depot (big, with a garage door) and a few houses around the square.
   buildHouse(-9, -22, 9, 6, "#6a5d8a", "#3f3560");
   scene.add(part(BOX(3.2, 2.2, 0.06), "#2a2340", -9, TOWN.height + 1.1, -18.96));
-  buildHouse(4, -24, 5, 5, "#c0a080", "#a0506e");
-  buildHouse(11, -18, 5, 5, "#b8b0c8", "#7a55c8", -Math.PI / 2);
-  buildHouse(-16, -10, 5, 5, "#c8b890", "#3f68b0", Math.PI / 2);
+  buildHouse(5, -25, 5, 5, "#c0a080", "#a0506e");
+  buildHouse(11, -21, 5, 5, "#b8b0c8", "#7a55c8", -Math.PI / 2);
+  buildHouse(-16, -6, 5, 5, "#c8b890", "#3f68b0", Math.PI / 2);
   // A sign that says what this place is, in the game's own world.
   const sign = new THREE.Group();
   sign.add(part(new THREE.CylinderGeometry(0.08, 0.08, 2, 6), "#6a5d8a", 0, 1, 0));
@@ -432,7 +627,7 @@ function buildTown() {
    it wears again. That's not failure: that's maintenance, and it never stops. */
 const crew = {
   person: null,
-  spots: [{ x: -4, z: -9 }, { x: 6, z: -11 }, { x: 0, z: -19 }],
+  spots: [{ x: -4, z: -9 }, { x: 6, z: -11 }, { x: 4, z: -19 }],
   at: 0,
   state: "working",       // "walking" or "working"
   timer: 0,
@@ -528,6 +723,11 @@ const you = {
   target: null,        // where you're walking to after a click: { x, z }
   goingTo: null,       // the item or crew you clicked, to talk to when you arrive
   warnedGrass: false,
+  swimming: false,
+  air: 0,             // height above the ground while jumping
+  vy: 0,              // up/down speed while jumping
+  airTime: 0,
+  trick: false,       // doing a kickflip in this jump
 };
 
 function buildYou() {
@@ -536,6 +736,15 @@ function buildYou() {
   you.board.visible = false;
   you.person.group.add(you.board);
   scene.add(you.person.group);
+}
+
+// Space: jump. On the board it's a kickflip. Not while already in the air, or swimming.
+function jump() {
+  if (you.air > 0 || you.swimming) return;
+  you.vy = you.skating ? 7 : 5.5;
+  you.air = 0.001;
+  you.airTime = 0;
+  you.trick = true;
 }
 
 function setSkating(on) {
@@ -572,37 +781,61 @@ function updateYou(dt, time) {
   }
 
   const moving = mx !== 0 || mz !== 0;
+
+  // Water: how deep is it where you stand? On a road (or bridge) you're never in the water.
+  const roadHere = roadQuery(you.x, you.z).dist < ROAD_HALF_WIDTH;
+  const depth = roadHere ? 0 : WATER_LEVEL - heightAt(you.x, you.z);
+  you.swimming = depth > 0.9;
+  if (you.swimming && you.skating) {
+    setSkating(false);
+    toast("Board under your arm. Swimming!");
+  }
+
   if (moving) {
     const len = Math.hypot(mx, mz);
-    const road = onRoad(you.x, you.z) || Math.hypot(you.x - TOWN.x, you.z - TOWN.z) < 14;
-    // Boards are fast on smooth ground and slow on grass. That's the whole point of a skate map.
+    const smooth = roadHere || Math.hypot(you.x - TOWN.x, you.z - TOWN.z) < 14;
+    // Boards are fast on smooth ground and slow on grass. Water slows everyone down.
     let speed = 4.5;
-    if (you.skating) speed = road ? 11 : 4;
-    if (you.skating && !road && !you.warnedGrass) {
+    if (you.skating) speed = smooth ? 11 : 4;
+    if (depth > 0.2) speed = you.swimming ? 2.2 : 3;   // wading or swimming
+    if (you.skating && !smooth && !you.warnedGrass) {
       toast("Grass isn't great for skating");
       you.warnedGrass = true;
     }
-    const nx = you.x + mx / len * speed * dt;
-    const nz = you.z + mz / len * speed * dt;
-    // Too wet? Water stops you, except on the road's causeway.
-    if (heightAt(nx, nz) > WATER_LEVEL + 0.1 || onRoad(nx, nz)) {
-      you.x = nx;
-      you.z = nz;
-    } else {
-      you.target = null;
-      toast("Too wet to walk there");
-    }
+    you.x += mx / len * speed * dt;
+    you.z += mz / len * speed * dt;
     you.heading = Math.atan2(mx, mz);
   }
 
-  const groundY = onRoad(you.x, you.z) ? roadHeight(you.x) + 0.06 : heightAt(you.x, you.z);
+  // Jumping: "air" is how high you are above the ground, "vy" how fast you go up (negative: down).
+  // Gravity pulls vy down every frame; when you touch the ground again you've landed.
+  if (you.air > 0 || you.vy > 0) {
+    you.vy -= 18 * dt;
+    you.air += you.vy * dt;
+    you.airTime += dt;
+    if (you.air <= 0) {
+      you.air = 0;
+      you.vy = 0;
+      if (you.trick) toast(you.skating ? "Kickflip! Landed it." : "Nice jump.");
+      you.trick = false;
+    }
+  }
+
+  let groundY = standHeight(you.x, you.z);
+  if (you.swimming) groundY = WATER_LEVEL - 1.35;   // shoulders under water, head above
   const g = you.person.group;
-  g.position.set(you.x, groundY + (you.skating ? 0.18 : 0), you.z);
+  g.position.set(you.x, groundY + you.air + (you.skating ? 0.18 : 0), you.z);
   // Turn smoothly towards the heading instead of snapping.
   let turn = you.heading - g.rotation.y;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));   // the short way round
   g.rotation.y += turn * Math.min(1, dt * 10);
-  if (you.skating) {
+  if (you.swimming) {
+    // Arms go round like a crawl stroke, legs kick a little.
+    swing(you.person, time, 0.4);
+    you.person.armL.rotation.x = time * 5;
+    you.person.armR.rotation.x = time * 5 + Math.PI;
+    g.rotation.z = 0;
+  } else if (you.skating) {
     // On a board you stand still and lean a little.
     swing(you.person, time, 0);
     g.rotation.z = moving ? -turn * 0.3 : 0;
@@ -610,6 +843,9 @@ function updateYou(dt, time) {
     swing(you.person, time, moving ? 1 : 0);
     g.rotation.z = 0;
   }
+  // The kickflip: the board spins once around its long side during the jump.
+  // A jump with speed 7 and gravity 18 lasts 2 × 7 / 18 seconds; the spin fills that time.
+  you.board.rotation.z = you.trick && you.skating ? Math.min(1, you.airTime / (2 * 7 / 18)) * Math.PI * 2 : 0;
   you.board.position.y = -0.18;
   return moving;
 }
@@ -906,6 +1142,10 @@ document.addEventListener("keydown", function (event) {
   }
   if (!started) return;
   if (key === "b") setSkating(!you.skating);
+  if (key === " ") {
+    event.preventDefault();   // don't scroll the page
+    jump();
+  }
   if (key === "m") { if (document.getElementById("map-screen").hidden) openMap(); else closeMap(); }
   if (key === "escape") { hideDialog(); closeMap(); }
 });
