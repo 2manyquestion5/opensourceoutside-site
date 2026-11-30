@@ -50,41 +50,46 @@
     </div>
   </section>
 
-  <!-- ===== HUD: what you're doing, and your tally ===== -->
+  <!-- ===== THE FRAME =====
+       Top left: the minimap (click it for the big map) and the quest you're on.
+       Top right: the menu button.
+       Bottom right: the side panel with tabs, like RuneScape. js/ui.js fills all of it. -->
   <header class="hud hud-top" hidden>
-    <div class="box task">
-      <p class="task-title" id="quest-title">Look around</p>
-      <p class="task-text" id="quest-text"></p>
-      <p class="tally" id="tally"></p>
+    <div class="minimap-box">
+      <canvas id="minimap" width="180" height="180" aria-label="Minimap. Click for the big map."></canvas>
+      <p class="quest-line" id="quest-line"></p>
     </div>
     <div class="hud-buttons">
-      <button type="button" class="button" id="board-button" aria-pressed="false">Board <kbd>B</kbd></button>
-      <button type="button" class="button" id="build-button">Build <kbd>C</kbd></button>
-      <button type="button" class="button" id="skills-button">Skills <kbd>K</kbd></button>
-      <button type="button" class="button" id="map-button">Map <kbd>M</kbd></button>
-      <button type="button" class="button icon-button" id="theme-button" aria-label="Switch to day">
-        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
-          <path d="M5 2h4v1h2v1h1v2h1v4h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V6h1V4h1V3h2z M8 4v8h1v-1h1v-1h1V6h-1V5H9V4z" fill="currentColor" />
-        </svg>
-      </button>
+      <button type="button" class="button" id="menu-button">☰ Menu</button>
     </div>
   </header>
 
-  <!-- ===== BACKPACK (bottom right): 28 slots, the wagon, run energy. ui.js fills the slots. ===== -->
-  <section class="box backpack" id="backpack" hidden aria-label="Backpack">
-    <p class="backpack-title">Backpack</p>
-    <div class="slots" id="slots"></div>
-    <p class="wagon-line" id="wagon-line" hidden></p>
-    <p class="energy-label">Run energy</p>
-    <div class="energy"><span id="energy-fill"></span></div>
-  </section>
-
-  <!-- ===== BUILD MENU (C): what you can build from logs. js/build.js fills the list. ===== -->
-  <section class="box build-box" id="build-screen" hidden>
-    <h2 class="map-title">Build</h2>
-    <p class="hint" id="build-logs"></p>
-    <div class="build-list" id="build-list"></div>
-    <p class="hint">R turns it. Click to place. Esc cancels.</p>
+  <section class="box side-panel" id="side-panel" hidden>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" role="tab" data-tab="inventory" title="Inventory (I)">🎒</button>
+      <button type="button" class="tab" role="tab" data-tab="skills" title="Skills (K)">📊</button>
+      <button type="button" class="tab" role="tab" data-tab="quest" title="Quest (J)">📜</button>
+      <button type="button" class="tab" role="tab" data-tab="craft" title="Craft (C)">🔨</button>
+    </div>
+    <div class="tab-body" id="tab-inventory">
+      <div class="slots" id="slots"></div>
+      <p class="wagon-line" id="wagon-line" hidden></p>
+      <p class="energy-label">Run energy</p>
+      <div class="energy"><span id="energy-fill"></span></div>
+    </div>
+    <div class="tab-body" id="tab-skills" hidden>
+      <ul class="skills-list" id="skills-list"></ul>
+    </div>
+    <div class="tab-body" id="tab-quest" hidden>
+      <p class="panel-title" id="quest-title"></p>
+      <p id="quest-text"></p>
+      <p class="hint" id="tally"></p>
+    </div>
+    <div class="tab-body" id="tab-craft" hidden>
+      <p class="hint" id="craft-note"></p>
+      <div class="build-list" id="craft-list"></div>
+      <p class="hint">Placing: R turns it, click places it, Esc cancels.</p>
+    </div>
   </section>
 
   <!-- What F does right now ("F: Ride the horse"). -->
@@ -93,14 +98,29 @@
   <!-- "+25 Woodcutting" popups float up from here. -->
   <div class="xp-popups" id="xp-popups" aria-live="polite"></div>
 
-  <!-- ===== SKILLS SCREEN (K) ===== -->
-  <section class="screen" id="skills-screen" hidden>
-    <div class="box skills-box">
-      <h2 class="map-title">Skills</h2>
-      <p class="hint">You get better at what you do. Levels make you faster, stronger, quicker.</p>
-      <ul class="skills-list" id="skills-list"></ul>
+  <!-- ===== MENU: how everything works, and settings ===== -->
+  <section class="screen" id="menu-screen" hidden>
+    <div class="box menu-box">
+      <h2 class="map-title">Menu</h2>
       <div class="dialog-actions">
-        <button type="button" class="button" id="close-skills">Close <kbd>K</kbd></button>
+        <button type="button" class="button" id="fullscreen-button">Full screen</button>
+        <button type="button" class="button" id="theme-button">Day / night</button>
+        <button type="button" class="button" id="reset-button">Start over</button>
+        <button type="button" class="button button-main" id="close-menu">Close</button>
+      </div>
+      <div class="guide">
+        <h3>Moving</h3>
+        <p>Click to walk, or WASD. Q / E or drag to turn the camera, wheel to zoom. Shift to run.</p>
+        <h3>Riding</h3>
+        <p>F next to a bike, a person or an animal gets you on; F again gets you off. B rides your skateboard, once you have one (found, or crafted from 1 log).</p>
+        <h3>Skating</h3>
+        <p>Space jumps: a kickflip on the board, a tailwhip on a bike. Ride off kickers to fly, up quarter pipes for an air, and drop onto rails and ledges to grind. Roads, the square and skate parks are smooth; grass is slow.</p>
+        <h3>Gathering and crafting</h3>
+        <p>Get an axe at the tool shop and click trees for logs. The Craft tab (C) turns logs into a skateboard, a wagon, ramps and rails. A wagon holds 20 logs: ride up to it and press F to hook it on.</p>
+        <h3>Skills</h3>
+        <p>Everything you do gives XP. Levels make you faster and better: more speed on the board, fewer chops per tree.</p>
+        <h3>Keys</h3>
+        <p>I inventory · K skills · J quest · C craft · M map · F use · Esc close</p>
       </div>
     </div>
   </section>

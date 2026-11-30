@@ -25,7 +25,7 @@
 */
 
 import * as THREE from "../vendor/three.module.js";
-import { WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, SQUARE_HALF, roadQuery, heightAt, standHeight } from "./land.js";
+import { WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, SQUARE_HALF, roadQuery, heightAt, standHeight, surfaceAt } from "./land.js";
 import { buildPerson, buildBoard, swing } from "./shapes.js";
 import { scene, blocked, layBikeDown } from "./world.js";
 import { obstacleSurface, obstaclesNear, atQuarterTop } from "./obstacles.js";
@@ -255,7 +255,8 @@ export function updateYou(dt, time, camYaw) {
   }
 
   // --- Speed: push towards where you want to go, or roll on and slow down ---
-  const smooth = onRoadHere || (Math.abs(you.x - TOWN.x) < SQUARE_HALF && Math.abs(you.z - TOWN.z) < SQUARE_HALF) || you.lastOn !== null;
+  const here = surfaceAt(you.x, you.z);
+  const smooth = here === "road" || here === "paving" || you.lastOn !== null;
   const h = handling(smooth, depth);
   if (you.grind) {
     const f = Math.max(0, 1 - 0.3 * dt);

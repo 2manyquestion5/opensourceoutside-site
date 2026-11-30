@@ -480,3 +480,50 @@ kbd {
   padding: 4px 10px;
   pointer-events: none;
 }
+
+
+/* ===== THE FRAME: minimap (top left), side panel with tabs (bottom right), menu ===== */
+.minimap-box { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+#minimap {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;   /* round, like RuneScape */
+  border: 4px solid var(--light-edge);
+  box-shadow: 0 0 0 3px var(--dark-edge);
+  cursor: pointer;
+  image-rendering: pixelated;
+}
+.quest-line {
+  font-family: "Silkscreen", monospace;
+  font-size: 12px;
+  color: var(--yellow);
+  background: var(--veil);
+  padding: 3px 8px;
+  max-width: 220px;
+}
+
+.side-panel {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  width: 240px;
+  padding: 8px 10px 12px;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+}
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
+.tab {
+  font-size: 20px;
+  padding: 4px 0;
+  background: var(--dark-edge);
+  border: 2px solid;
+  border-color: var(--light-edge) var(--dark-edge) var(--dark-edge) var(--light-edge);
+  cursor: pointer;
+}
+.tab[aria-selected="true"] { background: var(--accent); }
+.panel-title { font-family: "Silkscreen", monospace; color: var(--yellow); margin-bottom: 6px; }
+.tab-body .skills-list { margin: 0; }
+
+.menu-box { width: min(560px, 94vw); max-height: 88vh; overflow-y: auto; }
+.guide h3 { font-family: "Silkscreen", monospace; font-size: 13px; color: var(--yellow); margin: 14px 0 4px; }
+.guide p { font-size: 15px; }

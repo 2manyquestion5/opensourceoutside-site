@@ -29,7 +29,7 @@ import { buildCity, updateCity, crew, park, shops } from "./js/city.js";
 import { creatures, updateCreatures } from "./js/creatures.js";
 import { you, held, buildYou, setMode, jump, updateYou, camera, cam, updateCamera } from "./js/you.js";
 import { interact, updateActions, plant, pressF, fPrompt } from "./js/actions.js";
-import { toggleMenu, placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/build.js";
+import { placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/build.js";
 import { ui } from "./js/ui.js";
 
 
@@ -121,11 +121,13 @@ document.addEventListener("keydown", function (event) {
   if (key === " ") { event.preventDefault(); jump(); }
   if (key === "b") toggleBoard();
   if (key === "f") pressF();
-  if (key === "c") toggleMenu();
+  if (key === "c") ui.showTab("craft");
+  if (key === "i") ui.showTab("inventory");
+  if (key === "k") ui.showTab("skills");
+  if (key === "j") ui.showTab("quest");
   if (key === "r") turnPlacing();
   if (key === "enter") place();
   if (key === "m") ui.toggleMap();
-  if (key === "k") ui.toggleSkills();
   if (key === "escape") { ui.closeAll(); cancelPlacing(); }
 });
 document.addEventListener("keyup", function (event) { held.delete(event.key.toLowerCase()); });
@@ -136,15 +138,14 @@ function toggleBoard() {
   if (you.swimming) return;
   setMode(you.mode === "board" ? "walk" : "board");
 }
-document.getElementById("board-button").addEventListener("click", toggleBoard);
-document.getElementById("build-button").addEventListener("click", toggleMenu);
+
 
 document.getElementById("start-button").addEventListener("click", function () {
   started = true;
   document.getElementById("start").hidden = true;
   document.querySelector(".hud-top").hidden = false;
-  document.getElementById("backpack").hidden = false;
-  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+  document.getElementById("side-panel").hidden = false;
+  ui.showTab("inventory");
   ui.showDialog("Crew", "Morning! Welcome to the old town. There's a board by your feet and bikes by the bike shop: walk up and press F. The baker on the square is looking for help.", [
     { label: "Let's go", main: true, run: ui.hideDialog },
   ]);
@@ -216,7 +217,7 @@ function tick(now) {
   updatePlacing();
   // What F would do: worked out 5 times a second (it checks everything nearby, so not every frame).
   promptTimer -= dt;
-  if (promptTimer <= 0) { promptTimer = 0.2; ui.prompt(started ? fPrompt() : null); }
+  if (promptTimer <= 0) { promptTimer = 0.25; ui.prompt(started ? fPrompt() : null); if (started) ui.drawMinimap(); }
   updateCity(dt, time, you.x, you.z);
   updatePlantedTrees(Date.now());
   updateCamera(dt);
@@ -249,4 +250,4 @@ requestAnimationFrame(tick);
 
 // For testing in the browser console: window.oso.you, window.oso.save
 window.oso = { scene: scene, you: you, save: save, TOWN: TOWN, interact: interact, setMode: setMode, jump: jump, trees: trees,
-  park: park, plant: plant, skatePark: skatePark, held: held, bikes: bikes, wagons: wagons, creatures: creatures, pressF: pressF, toggleMenu: toggleMenu, place: place };
+  park: park, plant: plant, skatePark: skatePark, held: held, bikes: bikes, wagons: wagons, creatures: creatures, pressF: pressF, place: place };

@@ -273,3 +273,14 @@ export function standHeight(x, z) {
 }
 
 
+
+// What you're standing on: "water", "road", "paving" (the square, skate parks) or "grass".
+// One place for this question, so speed, building and the minimap all agree.
+export function surfaceAt(x, z) {
+  if (roadQuery(x, z).dist < ROAD_HALF_WIDTH) return "road";
+  if (Math.abs(x - TOWN.x) < SQUARE_HALF && Math.abs(z - TOWN.z) < SQUARE_HALF) return "paving";
+  const park = parkNear(x, z);
+  if (park && Math.abs(x - park.x) < 9 && Math.abs(z - park.z) < 9) return "paving";
+  if (heightAt(x, z) < WATER_LEVEL) return "water";
+  return "grass";
+}

@@ -1,7 +1,10 @@
 /*
-  build.js: building things from logs, Minecraft style.
+  build.js: crafting with logs, Minecraft style. Shown in the Craft tab of the side panel (C).
 
-  C opens the build menu. Pick something: a see-through copy appears in front of you.
+  Two kinds of recipe:
+    item     goes straight into your backpack (a skateboard)
+    placed   you put it in the world (a wagon, ramps, rails)
+  Pick a placed one: a see-through copy appears in front of you.
   R turns it, a click (or Enter) places it, Esc cancels. Placed things are saved, and skate
   things work straight away (they're obstacles, see obstacles.js). Click something you built
   to pick it up again and get the logs back.
@@ -18,7 +21,10 @@ import { you } from "./you.js";
 import { ui } from "./ui.js";
 
 // What you can build, and what it costs. The skate things come from obstacles.js.
-export const RECIPES = [{ type: "wagon", name: "Wagon (carries 20 logs)", logs: 6 }].concat(
+export const RECIPES = [
+  { type: "board", name: "Skateboard", logs: 1, item: true },
+  { type: "wagon", name: "Wagon (carries 20 logs)", logs: 6 },
+].concat(
   Object.keys(TYPES).map(function (t) { return { type: t, name: TYPES[t].name, logs: TYPES[t].logs }; })
 );
 
@@ -49,24 +55,29 @@ export function takeLogs(n) {
 }
 
 
-/* ===== The build menu ===== */
-export function toggleMenu() {
-  const menu = document.getElementById("build-screen");
-  if (!menu.hidden) { menu.hidden = true; return; }
-  const list = document.getElementById("build-list");
+/* ===== The Craft tab: one button per recipe (ui.js calls this when the tab is shown) ===== */
+export function drawCraft(list, note) {
   list.replaceChildren();
   const have = logsAvailable();
-  document.getElementById("build-logs").textContent = "You have " + have + " logs to use.";
+  note.textContent = "You have " + have + " logs to use (backpack and wagons nearby).";
   RECIPES.forEach(function (r) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "button build-item";
-    b.textContent = r.name + " · " + r.logs + " logs";
+    b.textContent = r.name + " · " + r.logs + (r.logs === 1 ? " log" : " logs");
     b.disabled = have < r.logs;
-    b.addEventListener("click", function () { menu.hidden = true; startPlacing(r); });
+    b.addEventListener("click", function () {
+      if (r.item) {
+        if (freeSlots() < 1) { ui.toast("Your backpack is full."); return; }
+        takeLogs(r.logs);
+        give(r.type);
+        ui.toast("Crafted: " + r.name);
+      } else {
+        startPlacing(r);
+      }
+    });
     list.appendChild(b);
   });
-  menu.hidden = false;
 }
 
 

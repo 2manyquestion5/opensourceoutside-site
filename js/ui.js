@@ -1,29 +1,29 @@
 /*
   ui.js: everything drawn on top of the 3D world, as plain HTML (see index.html).
 
-    quest box     top left: what to do now (from quests.js)
-    backpack      bottom right: 28 slots, the wagon, your run energy. Click a slot to use it.
+    minimap       top left: the land around you, live. Click it for the big map (M).
+    quest line    under the minimap: the quest step you're on
+    side panel    bottom right, with tabs: Inventory (I), Skills (K), Quest (J), Craft (C)
+    menu          top right: how everything works, and settings
     dialog        bottom middle: people talking, things you can act on
     toast         short messages ("Fixed!")
     XP popups     "+25 Woodcutting", floating up
-    skills        K: your levels
-    map           M: everywhere you've been
 
   Other files call these through the `ui` object, e.g. ui.toast("Hi").
 */
 
 import { save, SKILLS, level, xpForLevel, BACKPACK_SLOTS, WAGON_SLOTS } from "./state.js";
 import { questBox, checkQuest } from "./quests.js";
-import { WATER_LEVEL, TOWN, heightAt, onRoad } from "./land.js";
+import { WATER_LEVEL, TOWN, heightAt, onRoad, surfaceAt } from "./land.js";
+import { ITEMS } from "./items.js";
 import { CHUNK } from "./world.js";
 import { you } from "./you.js";
 import { useItem } from "./actions.js";
-import { logsAvailable } from "./build.js";
+import { drawCraft } from "./build.js";
 
 const $ = function (id) { return document.getElementById(id); };
 
-const ICONS = { board: "🛹", axe: "🪓", log: "🪵", sapling: "🌱", bread: "🍞" };
-const NAMES = { board: "Skateboard (B)", axe: "Axe", log: "Log", sapling: "Sapling", bread: "Bread" };
+let tab = "inventory";   // which tab of the side panel is showing
 
 
 /* ===== Dialog and toast ===== */
@@ -70,9 +70,12 @@ function xpPopup(text) {
 function refresh() {
   checkQuest();
   const q = questBox();
+  $("quest-line").textContent = "📜 " + q.title;
   $("quest-title").textContent = q.title;
   $("quest-text").textContent = q.text;
   $("tally").textContent = save.fixed.length + " fixed, " + save.mapped.length + " on your map";
+  if (tab === "skills") drawSkills();
+  if (tab === "craft") drawCraft($("craft-list"), $("craft-note"));
 
   const slots = $("slots");
   if (slots.children.length !== BACKPACK_SLOTS) {
@@ -87,15 +90,59 @@ function refresh() {
   }
   save.inv.forEach(function (thing, i) {
     const b = slots.children[i];
-    b.textContent = thing ? ICONS[thing] : "";
-    b.title = thing ? NAMES[thing] : "Empty";
+    b.textContent = thing ? ITEMS[thing].icon : "";
+    b.title = thing ? ITEMS[thing].name + ": " + ITEMS[thing].about : "Empty";
     b.setAttribute("aria-label", b.title);
   });
   $("wagon-line").hidden = !you.wagon;
   if (you.wagon) $("wagon-line").textContent = "Wagon: " + you.wagon.data.logs + " / " + WAGON_SLOTS + " logs";
-  $("board-button").setAttribute("aria-pressed", you.mode === "board" ? "true" : "false");
-  if (!$("skills-screen").hidden) drawSkills();
 }
+
+// Show one tab of the side panel. Pressing the key of the tab that's already open does nothing.
+function showTab(name) {
+  tab = name;
+  document.querySelectorAll(".tab").forEach(function (t) { t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"); });
+  ["inventory", "skills", "quest", "craft"].forEach(function (n) { $("tab-" + n).hidden = n !== name; });
+  refresh();
+}
+document.querySelectorAll(".tab").forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.tab); }); });
+
+
+/* ===== Minimap =====
+   A small square of the land around you, drawn from the same formulas as the world itself:
+   one coloured block per 4 × 4 units, 45 × 45 blocks (180 units across). North is up.
+   Redrawn a few times a second by game.js, not every frame. */
+const MINI_COLOURS = { road: "#3a3150", paving: "#c9bba0", water: "#2f5d84", grass: "#6c9c4c" };
+function drawMinimap() {
+  const ctx = $("minimap").getContext("2d");
+  const cell = 4, n = 45, half = n * cell / 2;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = you.x - half + i * cell, z = you.z - half + j * cell;
+      let c = MINI_COLOURS[surfaceAt(x, z)];
+      if (c === MINI_COLOURS.grass && heightAt(x, z) > 9) c = "#8b8299";
+      ctx.fillStyle = c;
+      ctx.fillRect(i * 4, j * 4, 4, 4);
+    }
+  }
+  ctx.fillStyle = "#f5dd86";
+  ctx.fillRect(86, 86, 8, 8);   // you, in the middle
+}
+
+
+/* ===== Menu ===== */
+function toggleMenu() { $("menu-screen").hidden = !$("menu-screen").hidden; }
+$("menu-button").addEventListener("click", toggleMenu);
+$("close-menu").addEventListener("click", toggleMenu);
+$("fullscreen-button").addEventListener("click", function () {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+});
+$("reset-button").addEventListener("click", function () {
+  if (!confirm("Start over? Your backpack, skills, builds and quest will be gone.")) return;
+  try { localStorage.removeItem("oso-save-3"); } catch (e) {}
+  location.reload();
+});
 
 // The run energy bar changes every frame, so it's updated separately (cheap).
 function updateEnergy() {
@@ -129,11 +176,6 @@ function drawSkills() {
   });
 }
 
-function toggleSkills() {
-  const s = $("skills-screen");
-  s.hidden = !s.hidden;
-  if (!s.hidden) drawSkills();
-}
 
 
 /* ===== The map screen =====
@@ -208,14 +250,12 @@ function saveMapFile() {
 }
 
 $("save-map").addEventListener("click", saveMapFile);
-$("map-button").addEventListener("click", openMap);
+$("minimap").addEventListener("click", openMap);
 $("close-map").addEventListener("click", closeMap);
-$("skills-button").addEventListener("click", toggleSkills);
-$("close-skills").addEventListener("click", toggleSkills);
 
 export const ui = {
   showDialog: showDialog, hideDialog: hideDialog, toast: toast, xpPopup: xpPopup,
-  refresh: refresh, updateEnergy: updateEnergy, toggleSkills: toggleSkills, prompt: prompt,
+  refresh: refresh, updateEnergy: updateEnergy, showTab: showTab, prompt: prompt, drawMinimap: drawMinimap,
   toggleMap: toggleMap, closeMap: closeMap,
-  closeAll: function () { hideDialog(); closeMap(); $("skills-screen").hidden = true; $("build-screen").hidden = true; },
+  closeAll: function () { hideDialog(); closeMap(); $("menu-screen").hidden = true; },
 };
