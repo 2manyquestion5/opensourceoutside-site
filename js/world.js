@@ -16,10 +16,12 @@
 import * as THREE from "../vendor/three.module.js";
 import {
   WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, inCity, hash, noise, smoothstep01,
-  landHeight, roadCell, roadQuery, heightAt,
+  landHeight, roadCell, roadQuery, heightAt, standHeight, skatePark,
 } from "./land.js";
-import { part, BOX, ROCK, buildItem, buildTree, buildStump, brickTexture } from "./shapes.js";
+import { part, BOX, ROCK, buildItem, buildTree, buildStump, brickTexture, buildBike, buildBoard, buildWagon } from "./shapes.js";
 import { save, store, level } from "./state.js";
+import { makeObstacle, addObstacle, removeChunkObstacles, TYPES } from "./obstacles.js";
+import { spawnCreature, removeChunkCreatures } from "./creatures.js";
 
 export const scene = new THREE.Scene();
 export const CHUNK = 32;
@@ -28,6 +30,10 @@ const chunks = new Map();              // "cx,cz" → { group, ground, roads, it
 export const items = new Map();        // item id → { id, type, x, z, turn, group }
 export const trees = new Map();        // tree id → { id, x, z, pine, size, group, chunk }
 export const clickables = new Set();
+export const bikes = new Map();        // bike id → { id, x, z, angle, colour, group }
+export const boards = new Map();       // board id → { id, x, z, group } (boards lying around)
+export const wagons = new Map();       // wagon id → { data (from save.wagons), group }
+export const built = new Map();        // built id → obstacle
 export const groundMeshes = [];
 
 
@@ -134,6 +140,80 @@ function buildChunk(cx, cz) {
         groundMeshes.push(patch);
         roadMeshes.push(patch);
       }
+    }
+  }
+
+  // --- Skate parks: a concrete plaza with ramps, for the cells that have one (see land.js). ---
+  for (let j = cz - 1; j <= cz + 2; j++) {
+    for (let i = cx - 1; i <= cx + 2; i++) {
+      const park = skatePark(i, j);
+      if (!park || park.x < x0 || park.x >= x0 + CHUNK || park.z < z0 || park.z >= z0 + CHUNK) continue;
+      const slab = part(BOX(18, 0.1, 18), "#b8b4bc", park.x, park.h, park.z);
+      slab.userData.chunk = key;
+      group.add(slab);
+      groundMeshes.push(slab);
+      const y = park.h + 0.05;
+      // Two quarter pipes facing each other, a fun box between, a rail, a ledge and a kicker.
+      [
+        ["quarter", 0, -7, Math.PI], ["quarter", 0, 7, 0], ["funbox", 0, 0, Math.PI / 2],
+        ["rail", -5, 3.5, Math.PI / 2], ["ledge", 5, -3.5, Math.PI / 2], ["kicker", -5, -3.5, Math.PI / 2],
+      ].forEach(function (s) {
+        addObstacle(makeObstacle(s[0], park.x + s[1], park.z + s[2], s[3], y), group);
+      });
+    }
+  }
+
+  // --- Skate spots along the roads: kickers on the road, ledges and rails on the pavement. ---
+  localPieces.forEach(function (piece, n) {
+    const p = piece.points;
+    const r = hash(cx * 13 + n, cz * 17 + n);
+    const a = p[5], b = p[7];
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const along = Math.atan2(b.x - a.x, b.z - a.z);           // facing along the road
+    const sx = -(b.z - a.z) / len, sz = (b.x - a.x) / len;     // sideways
+    const side = hash(cx + n, cz * 3) < 0.5 ? -1 : 1;
+    const at = function (off) { return { x: p[6].x + sx * off * side, z: p[6].z + sz * off * side }; };
+    if (landHeight(p[6].x, p[6].z) < WATER_LEVEL) return;      // not on bridges
+    if (r < 0.3) {
+      const q = at(1.0);
+      addObstacle(makeObstacle("kicker", q.x, q.z, along, roadQuery(q.x, q.z).h + 0.08), group);
+    } else if (r < 0.5) {
+      const q = at(ROAD_HALF_WIDTH + 0.9);
+      addObstacle(makeObstacle("ledge", q.x, q.z, along, standHeight(q.x, q.z)), group);
+    } else if (r < 0.65) {
+      const q = at(ROAD_HALF_WIDTH + 1.1);
+      addObstacle(makeObstacle("rail", q.x, q.z, along, standHeight(q.x, q.z)), group);
+    }
+    // Sometimes a bike lies by the road, free to ride.
+    const bikeId = "bike:" + key + ":" + n;
+    if (hash(cx * 7 + n, cz * 11) < 0.3 && !save.bikes[bikeId]) {
+      const q = at(-(ROAD_HALF_WIDTH + 1.0));
+      addBike({ id: bikeId, x: q.x, z: q.z, angle: along }, group);
+    }
+    // And now and then a skateboard.
+    const boardId = "board:" + key + ":" + n;
+    if (hash(cx * 5 + n, cz * 19) < 0.08 && !save.taken.includes(boardId)) {
+      const q = at(-(ROAD_HALF_WIDTH + 1.6));
+      addBoard({ id: boardId, x: q.x, z: q.z }, group);
+    }
+  });
+
+  // --- Animals in the fields, the odd hiker along the roads. ---
+  if (!inCity(x0 + 16, z0 + 16)) {
+    const herd = hash(cx * 29, cz * 31);
+    if (herd < 0.55) {
+      const kind = ["horse", "cow", "sheep", "sheep", "dog"][Math.floor(hash(cx, cz * 37) * 5)];
+      const n = kind === "sheep" ? 3 : kind === "dog" ? 1 : 2;
+      const hx = x0 + 6 + hash(cx * 3, cz * 41) * 20, hz = z0 + 6 + hash(cz * 3, cx * 43) * 20;
+      for (let k = 0; k < n; k++) {
+        const x = hx + (hash(k, cx) - 0.5) * 6, z = hz + (hash(cz, k) - 0.5) * 6;
+        if (heightAt(x, z) > WATER_LEVEL + 0.5 && heightAt(x, z) < 12) spawnCreature(kind, x, z, group, key);
+      }
+    }
+    if (localPieces.length && hash(cx * 47, cz * 53) < 0.25) {
+      const pt = localPieces[0].points[3];
+      const x = pt.x + 3, z = pt.z + 3;
+      if (heightAt(x, z) > WATER_LEVEL + 0.5) spawnCreature("person", x, z, group, key);
     }
   }
 
@@ -266,6 +346,10 @@ export function placeItem(item, parent) {
 function removeChunk(key) {
   const chunk = chunks.get(key);
   scene.remove(chunk.group);
+  removeChunkObstacles(chunk.group);
+  removeChunkCreatures(key);
+  bikes.forEach(function (b, id) { if (b.group.parent === chunk.group) { clickables.delete(b.group); bikes.delete(id); } });
+  boards.forEach(function (b, id) { if (b.group.parent === chunk.group) { clickables.delete(b.group); boards.delete(id); } });
   chunk.items.forEach(function (id) { clickables.delete(items.get(id).group); items.delete(id); });
   chunk.trees.forEach(function (id) { clickables.delete(trees.get(id).group); trees.delete(id); });
   // Free memory on the graphics card (shared shapes and materials are kept).
@@ -323,4 +407,87 @@ export function updatePlantedTrees(now) {
     const s = 0.2 + smoothstep01(grown) * 0.8;
     p.group.scale.set(s, s, s);
   });
+}
+
+
+/* ===== Bikes and boards lying around =====
+   A bike lies on its side until you ride it (F). Bikes you've ridden are saved where you left
+   them (save.bikes) and live in the scene itself, not a chunk, so they stay put. */
+const BIKE_COLOURS = ["#c8503a", "#3f68b0", "#4a9a5a", "#e0c070", "#8a6a8a"];
+
+export function addBike(rec, parent) {
+  rec.colour = rec.colour || BIKE_COLOURS[Math.floor(hash(Math.floor(rec.x), Math.floor(rec.z)) * BIKE_COLOURS.length)];
+  rec.group = buildBike(rec.colour);
+  layBikeDown(rec);
+  rec.group.traverse(function (m) { m.userData.thing = { kind: "bike", id: rec.id }; });
+  (parent || scene).add(rec.group);
+  clickables.add(rec.group);
+  bikes.set(rec.id, rec);
+  return rec;
+}
+
+// Put a bike down on its side where its record says.
+export function layBikeDown(rec) {
+  rec.group.position.set(rec.x, standHeight(rec.x, rec.z) + 0.08, rec.z);
+  rec.group.rotation.set(0, rec.angle, 1.45);
+}
+
+export function loadSavedBikes() {
+  Object.keys(save.bikes).forEach(function (id) {
+    const b = save.bikes[id];
+    addBike({ id: id, x: b.x, z: b.z, angle: b.angle, colour: b.colour }, scene);
+  });
+}
+
+export function addBoard(rec, parent) {
+  rec.group = buildBoard();
+  rec.group.position.set(rec.x, standHeight(rec.x, rec.z), rec.z);
+  rec.group.rotation.y = hash(Math.floor(rec.x), 3) * 6;
+  rec.group.traverse(function (m) { m.userData.thing = { kind: "board", id: rec.id }; });
+  (parent || scene).add(rec.group);
+  clickables.add(rec.group);
+  boards.set(rec.id, rec);
+}
+
+export function removeBoard(rec) {
+  rec.group.parent.remove(rec.group);
+  clickables.delete(rec.group);
+  boards.delete(rec.id);
+}
+
+
+/* ===== Wagons and things you built: yours, so they're saved and always in the scene ===== */
+export function addWagon(data) {
+  const group = buildWagon();
+  group.traverse(function (m) { m.userData.thing = { kind: "wagon", id: data.id }; });
+  scene.add(group);
+  clickables.add(group);
+  const w = { data: data, group: group };
+  wagons.set(data.id, w);
+  placeWagon(w);
+  return w;
+}
+
+export function placeWagon(w) {
+  w.group.position.set(w.data.x, standHeight(w.data.x, w.data.z), w.data.z);
+  w.group.rotation.y = w.data.angle || 0;
+  showWagonLogs(w);
+}
+
+export function showWagonLogs(w) {
+  const shown = w.data.logs > 0 ? Math.ceil(w.data.logs * 6 / 20) : 0;
+  w.group.userData.logs.children.forEach(function (log, i) { log.visible = i < shown; });
+}
+
+export function addBuilt(data) {
+  const o = makeObstacle(data.type, data.x, data.z, data.angle, standHeight(data.x, data.z), { built: true, id: data.id, owner: "you" });
+  addObstacle(o, scene);
+  built.set(data.id, o);
+  return o;
+}
+
+export function loadYourThings() {
+  save.wagons.forEach(addWagon);
+  save.built.forEach(addBuilt);
+  loadSavedBikes();
 }

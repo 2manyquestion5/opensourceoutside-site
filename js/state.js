@@ -7,8 +7,11 @@
     save.explored  chunk keys you've been near ("cx,cz")
     save.cut       ids of trees you cut down
     save.planted   trees you planted: { x, z, at } (at = when, in ms)
-    save.inv       your backpack: 28 slots, each null or a thing ("axe", "log", "sapling", "bread")
-    save.wagon     logs in the bike wagon
+    save.inv       your backpack: 28 slots, each null or a thing ("board", "axe", "log", ...)
+    save.wagons    wagons you built: { id, x, z, angle, logs }
+    save.built     skate things you built: { id, type, x, z, angle }
+    save.bikes     bikes you've ridden, where you left them: id → { x, z, angle, colour }
+    save.taken     ids of boards you picked up (so they don't lie there again)
     save.xp        experience per skill
     save.quest     how far the baker's quest is (a step number)
 
@@ -18,18 +21,18 @@
 
 import { ui } from "./ui.js";
 
-const SAVE_KEY = "oso-save-2";
+const SAVE_KEY = "oso-save-3";
 
-export const BACKPACK_SLOTS = 28;
-export const MAX_LOGS_CARRIED = 4;    // logs are heavy: 4 in your backpack...
-export const WAGON_SLOTS = 20;        // ...20 in the bike wagon
+export const BACKPACK_SLOTS = 28;     // anything goes in, until it's full
+export const WAGON_SLOTS = 20;        // a wagon holds 20 logs on top of that
 
 export const save = loadSave();
 
 function loadSave() {
   const fresh = {
     fixed: [], mapped: [], explored: [], cut: [], planted: [],
-    inv: new Array(BACKPACK_SLOTS).fill(null), wagon: 0,
+    inv: new Array(BACKPACK_SLOTS).fill(null),
+    wagons: [], built: [], bikes: {}, taken: [], nextId: 1,
     xp: { skating: 0, biking: 0, running: 0, woodcutting: 0, planting: 0, fixing: 0 },
     quest: 0,
   };
@@ -54,6 +57,11 @@ export function count(thing) {
 }
 
 export function has(thing) { return count(thing) > 0; }
+
+export function freeSlots() { return save.inv.filter(function (s) { return s === null; }).length; }
+
+// A new id for something you build.
+export function newId(prefix) { return prefix + ":" + (save.nextId++); }
 
 // Put something in the first empty slot. Returns false if the backpack is full.
 export function give(thing) {

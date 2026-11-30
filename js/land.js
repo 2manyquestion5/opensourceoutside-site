@@ -205,6 +205,45 @@ export function roadQuery(x, z) {
   return best;
 }
 
+/* --- Skate parks ---
+   Some road cells get a skate park: a flat concrete plaza in one corner of the cell, away from
+   the roads. Like everything here it's a pure calculation, so heightAt can flatten the land
+   for it, and world.js knows where to build the ramps. */
+const parkCache = new Map();
+export function skatePark(i, j) {
+  const key = i + "," + j;
+  if (parkCache.has(key)) return parkCache.get(key);
+  let park = null;
+  const far = Math.abs(i) + Math.abs(j) > 3;   // not in the city centre
+  if (far && hash(i * 41 + 7, j * 43 + 3) < 0.14) {
+    // Try the four corners of the cell; take the first one well clear of roads, on dry, flat-ish land.
+    const corners = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+    for (const c of corners) {
+      const x = OX + (i + 0.5) * CELL + c[0] * 8;
+      const z = OZ + (j + 0.5) * CELL + c[1] * 8;
+      const h = landHeight(x, z);
+      if (roadQuery(x, z).dist > 10 && h > WATER_LEVEL + 0.6 && mountainMask(x, z) < 0.15) {
+        park = { x: x, z: z, h: h, id: key };
+        break;
+      }
+    }
+  }
+  parkCache.set(key, park);
+  return park;
+}
+
+// The skate park near (x, z), if any (checks this cell and its neighbours).
+export function parkNear(x, z) {
+  const ci = Math.floor((x - OX) / CELL), cj = Math.floor((z - OZ) / CELL);
+  for (let dj = -1; dj <= 1; dj++) {
+    for (let di = -1; di <= 1; di++) {
+      const p = skatePark(ci + di, cj + dj);
+      if (p && Math.abs(x - p.x) < 14 && Math.abs(z - p.z) < 14) return p;
+    }
+  }
+  return null;
+}
+
 // The real ground height: the land, flattened where the town is, and pulled to the road next to
 // roads (cuttings through hills, embankments in dips). Over water the land is left alone, and
 // the road stays up on its own: a bridge.
@@ -212,6 +251,12 @@ export function heightAt(x, z) {
   let h = landHeight(x, z);
   const toTown = Math.hypot(x - TOWN.x, z - TOWN.z);
   h = mix(TOWN.height, h, smoothstep(TOWN.radius, TOWN.radius + 14, toTown));
+  const park = parkNear(x, z);
+  if (park) {
+    // Flat inside an 18 × 18 square, blending back to the land over a few units.
+    const d = Math.max(Math.abs(x - park.x), Math.abs(z - park.z));
+    h = mix(park.h, h, smoothstep(9, 13, d));
+  }
   const road = roadQuery(x, z);
   if (road.dist < ROAD_HALF_WIDTH + 6 && h > WATER_LEVEL - 0.5) {
     h = mix(road.h, h, smoothstep(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 6, road.dist));

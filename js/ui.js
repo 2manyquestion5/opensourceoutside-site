@@ -18,11 +18,12 @@ import { WATER_LEVEL, TOWN, heightAt, onRoad } from "./land.js";
 import { CHUNK } from "./world.js";
 import { you } from "./you.js";
 import { useItem } from "./actions.js";
+import { logsAvailable } from "./build.js";
 
 const $ = function (id) { return document.getElementById(id); };
 
-const ICONS = { axe: "🪓", log: "🪵", sapling: "🌱", bread: "🍞" };
-const NAMES = { axe: "Axe", log: "Log", sapling: "Sapling", bread: "Bread" };
+const ICONS = { board: "🛹", axe: "🪓", log: "🪵", sapling: "🌱", bread: "🍞" };
+const NAMES = { board: "Skateboard (B)", axe: "Axe", log: "Log", sapling: "Sapling", bread: "Bread" };
 
 
 /* ===== Dialog and toast ===== */
@@ -90,8 +91,8 @@ function refresh() {
     b.title = thing ? NAMES[thing] : "Empty";
     b.setAttribute("aria-label", b.title);
   });
-  $("wagon-line").hidden = !you.wagon && save.wagon === 0;
-  $("wagon-line").textContent = "Wagon: " + save.wagon + " / " + WAGON_SLOTS + " logs" + (you.wagon ? "" : " (at the rack)");
+  $("wagon-line").hidden = !you.wagon;
+  if (you.wagon) $("wagon-line").textContent = "Wagon: " + you.wagon.data.logs + " / " + WAGON_SLOTS + " logs";
   $("board-button").setAttribute("aria-pressed", you.mode === "board" ? "true" : "false");
   if (!$("skills-screen").hidden) drawSkills();
 }
@@ -99,6 +100,15 @@ function refresh() {
 // The run energy bar changes every frame, so it's updated separately (cheap).
 function updateEnergy() {
   $("energy-fill").style.width = you.energy + "%";
+}
+
+// The F hint at the bottom ("F: Ride the horse"). null hides it.
+let lastPrompt = null;
+function prompt(text) {
+  if (text === lastPrompt) return;
+  lastPrompt = text;
+  $("prompt").hidden = !text;
+  if (text) $("prompt").textContent = text;
 }
 
 
@@ -205,7 +215,7 @@ $("close-skills").addEventListener("click", toggleSkills);
 
 export const ui = {
   showDialog: showDialog, hideDialog: hideDialog, toast: toast, xpPopup: xpPopup,
-  refresh: refresh, updateEnergy: updateEnergy, toggleSkills: toggleSkills,
+  refresh: refresh, updateEnergy: updateEnergy, toggleSkills: toggleSkills, prompt: prompt,
   toggleMap: toggleMap, closeMap: closeMap,
-  closeAll: function () { hideDialog(); closeMap(); $("skills-screen").hidden = true; },
+  closeAll: function () { hideDialog(); closeMap(); $("skills-screen").hidden = true; $("build-screen").hidden = true; },
 };

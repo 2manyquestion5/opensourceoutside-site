@@ -2,49 +2,57 @@
   you.js: you, and how you move. Also the camera that follows you.
 
   MOMENTUM. You have a speed (vx, vz) that stays between frames. Keys or a click give you a
-  direction; each mode then has three numbers:
+  direction; each way of moving then has three numbers:
     top speed   how fast you can go
     push        how quickly you reach that speed (and how quickly you can turn)
     friction    how quickly you slow down when you stop pushing
   Walking: quick push, strong friction, so it feels direct. Board and bike: slow push, little
-  friction, so you roll on. In the air nothing pushes or brakes: you keep the speed you took
-  off with. That's why a kickflip no longer stops you.
+  friction, so you roll on. In the air nothing pushes or brakes: you keep your speed.
 
-  Modes: "walk" (Shift to run), "board", "bike". Swimming happens by itself in deep water.
+  Ways of moving:
+    walk     Shift to run
+    board    B, if you have a board in your backpack
+    riding   F next to a bike, a person or an animal (you.mount). Their numbers are in
+             creatures.js (MOUNTS). F again to get off; they stay where you leave them.
+
+  Ground: the land, plus whatever obstacle you're on (obstacles.js). When the ground suddenly
+  drops away under you (the end of a kicker, the edge of a ledge), you fly off it, launched by
+  the obstacle's "lip". A quarter pipe sends you straight up, and you come back down facing out.
 
   Jumps: "air" = how high you are above the ground, "vy" = how fast you're going up. Gravity
-  takes vy down every frame. Tricks are just the board or bike spinning while you're in the air.
-  Grinding: falling onto a rail on the board, moving along it, locks you onto the rail.
+  takes vy down every frame. Tricks are the board or the bike spinning while you're in the air.
+  Grinding: falling onto a rail or ledge on the board, moving along it, locks you onto it.
 */
 
 import * as THREE from "../vendor/three.module.js";
 import { WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, SQUARE_HALF, roadQuery, heightAt, standHeight } from "./land.js";
-import { buildPerson, buildBoard, buildBike, buildWagon, swing } from "./shapes.js";
-import { scene, blocked } from "./world.js";
-import { rails, rampHeight } from "./city.js";
-import { save, level, gainXp, trickleXp } from "./state.js";
+import { buildPerson, buildBoard, swing } from "./shapes.js";
+import { scene, blocked, layBikeDown } from "./world.js";
+import { obstacleSurface, obstaclesNear, atQuarterTop } from "./obstacles.js";
+import { MOUNTS, animateCreature } from "./creatures.js";
+import { save, store, has, level, gainXp, trickleXp } from "./state.js";
 import { ui } from "./ui.js";
 
 const GRAVITY = 18;
 
 export const you = {
-  person: null, board: null, bike: null, wagonMesh: null,
+  person: null, board: null,
   x: TOWN.x + 2, z: TOWN.z + 9,   // start on the square, south of the crossing
   vx: 0, vz: 0,
   heading: Math.PI,
-  mode: "walk",
+  mode: "walk",         // "walk", "board" or "ride"
+  mount: null,          // what you're riding: { kind, thing } (thing = a bike or a creature)
+  wagon: null,          // the wagon hooked on behind you, or null
   running: false,
-  energy: 100,          // run energy, 0–100
+  energy: 100,
   swimming: false,
   air: 0, vy: 0, airTime: 0, airDuration: 1,
-  trick: null,          // name of the trick in this jump, or null
-  grind: null,          // the rail you're on, or null
-  lastRamp: 0,
-  wagon: false,         // is the wagon hooked onto your bike?
-  target: null,         // where a click sent you: { x, z }
-  goingTo: null,        // what you clicked, to use when you arrive
-  stopAt: 0.2,
-  busy: null,           // something you're doing in place (chopping); actions.js runs it
+  trick: null,
+  grind: null,          // the obstacle you're grinding, or null
+  lastGround: 0, lastOn: null,
+  qpReturn: null,       // after a quarter pipe: the speed you'll land with, going back out
+  target: null, goingTo: null, stopAt: 0.2,
+  busy: null,
   warnedGrass: false,
 };
 
@@ -54,33 +62,89 @@ export function buildYou() {
   you.person = buildPerson({ body: "#2f8a9a", legs: "#2b2440", cap: "#3f3560" });
   you.board = buildBoard();
   you.board.position.y = -0.18;
-  you.bike = buildBike("#c8503a");
-  you.bike.position.y = -0.38;
   you.board.visible = false;
-  you.bike.visible = false;
-  you.person.group.add(you.board, you.bike);
+  you.person.group.add(you.board);
   scene.add(you.person.group);
-  you.wagonMesh = buildWagon();
-  you.wagonMesh.visible = false;
-  scene.add(you.wagonMesh);
 }
 
 export function setMode(mode) {
+  if (mode === "board" && !has("board")) { ui.toast("You don't have a board. Look around, there's one on the square."); return; }
   you.mode = mode;
   you.board.visible = mode === "board";
-  you.bike.visible = mode === "bike";
-  if (mode !== "bike") setWagon(false);
   ui.refresh();
 }
 
-export function setWagon(on) {
-  you.wagon = on;
-  you.wagonMesh.visible = on;
-  if (on) you.wagonMesh.position.set(you.x - Math.sin(you.heading) * 2, 0, you.z - Math.cos(you.heading) * 2);
+
+/* ===== Getting on and off ===== */
+export function mount(kind, thing) {
+  if (you.mode === "board") setMode("walk");
+  you.mode = "ride";
+  you.mount = { kind: kind, thing: thing, stats: MOUNTS[kind] };
+  // Out of its chunk and into the scene itself, so it stays with you wherever you go.
+  scene.attach(thing.group);
+  if (kind === "bike") {
+    thing.group.rotation.set(0, you.heading, 0);
+  } else {
+    thing.ridden = true;
+    thing.parent = scene;
+    thing.chunkKey = null;
+    you.heading = thing.heading;
+  }
+  you.x = thing.x;
+  you.z = thing.z;
+  you.vx = 0; you.vz = 0;
+  ui.toast(kind === "person" ? "Piggyback! F to hop off." : "On the " + MOUNTS[kind].name + ". F to get off.");
   ui.refresh();
 }
 
-// Space: jump. On a grind, it jumps you off the rail.
+export function dismount() {
+  const m = you.mount;
+  if (!m) return;
+  if (you.wagon) unhookWagon();
+  const t = m.thing;
+  t.x = you.x;
+  t.z = you.z;
+  if (m.kind === "bike") {
+    t.angle = you.heading;
+    layBikeDown(t);
+    save.bikes[t.id] = { x: t.x, z: t.z, angle: t.angle, colour: t.colour };
+    store();
+  } else {
+    t.ridden = false;
+    t.heading = you.heading;
+    t.home = { x: t.x, z: t.z };   // it wanders around where you left it
+    t.wait = 2;
+    animateCreature(t, 0, 0);
+  }
+  // Step off to the side.
+  const sx = Math.cos(you.heading) * 1.2, sz = -Math.sin(you.heading) * 1.2;
+  if (!blocked(you.x + sx, you.z + sz, 0.35)) { you.x += sx; you.z += sz; }
+  you.mount = null;
+  you.mode = "walk";
+  you.air = 0; you.vy = 0; you.trick = null;
+  you.vx = 0; you.vz = 0;
+  ui.refresh();
+}
+
+export function hookWagon(w) {
+  you.wagon = w;
+  ui.toast("Wagon hooked on. New logs go in it first.");
+  ui.refresh();
+}
+
+export function unhookWagon() {
+  const w = you.wagon;
+  if (!w) return;
+  w.data.x = w.group.position.x;
+  w.data.z = w.group.position.z;
+  w.data.angle = w.group.rotation.y;
+  you.wagon = null;
+  store();
+  ui.refresh();
+}
+
+
+/* ===== Jumping ===== */
 export function jump() {
   if (you.swimming || you.busy) return;
   if (you.grind) {
@@ -93,22 +157,29 @@ export function jump() {
   if (you.air > 0) return;
   const speed = Math.hypot(you.vx, you.vz);
   if (you.mode === "board") { you.vy = 6.5 + level("skating") * 0.05; you.trick = "kickflip"; }
-  else if (you.mode === "bike") { you.vy = 6 + level("biking") * 0.05; you.trick = speed > 4 && !you.wagon ? "tailwhip" : "bunny hop"; }
-  else { you.vy = 5.5; you.trick = null; }
+  else if (you.mode === "ride") {
+    const s = you.mount.stats;
+    you.vy = s.jump + (you.mount.kind === "bike" ? level("biking") * 0.05 : 0);
+    you.trick = you.mount.kind === "bike" ? (speed > 4 && !you.wagon ? "tailwhip" : "bunny hop") : s.trick;
+  } else { you.vy = 5.5; you.trick = null; }
   you.air = 0.001;
   startAir();
 }
 
 function startAir() {
   you.airTime = 0;
-  you.airDuration = 2 * you.vy / GRAVITY;   // how long until you come down on flat ground
+  you.airDuration = Math.max(0.3, 2 * you.vy / GRAVITY);   // how long until you're down again
 }
 
-// The ground under (x, z), including the square's paving and the ramp.
+
+/* ===== The ground ===== */
+// The ground under (x, z): the land, the square's paving, or the top of an obstacle.
 function groundAt(x, z) {
-  let g = standHeight(x, z);
-  if (Math.abs(x - TOWN.x) < SQUARE_HALF && Math.abs(z - TOWN.z) < SQUARE_HALF) g = Math.max(g, TOWN.height + 0.05);
-  return g + rampHeight(x, z);
+  let y = standHeight(x, z);
+  if (Math.abs(x - TOWN.x) < SQUARE_HALF && Math.abs(z - TOWN.z) < SQUARE_HALF) y = Math.max(y, TOWN.height + 0.05);
+  const top = obstacleSurface(x, z);
+  if (top && top.y > y) return { y: top.y, on: top.o };
+  return { y: y, on: null };
 }
 
 // Which way the keys (or a click target) want you to go, as a direction of length 0 or 1.
@@ -118,7 +189,6 @@ function wantedDirection(camYaw) {
   if (forward || right) {
     you.target = null;
     you.goingTo = null;
-    // The camera looks along (−sin yaw, −cos yaw); "right" is 90° from that.
     const x = -Math.sin(camYaw) * forward + Math.cos(camYaw) * right;
     const z = -Math.cos(camYaw) * forward - Math.sin(camYaw) * right;
     const len = Math.hypot(x, z);
@@ -136,17 +206,20 @@ function wantedDirection(camYaw) {
   return { x: 0, z: 0 };
 }
 
-// The three numbers for the mode you're in (see the top of this file).
+// The three numbers for how you're moving right now (see the top of this file).
 function handling(smooth, depth) {
   let top, push, friction;
   if (you.mode === "board") {
     top = smooth ? 9 + level("skating") * 0.25 : 3.5;
     push = 7;
     friction = smooth ? 0.7 : 3;
-  } else if (you.mode === "bike") {
-    top = (smooth ? 11 + level("biking") * 0.3 : 6.5) * (you.wagon ? 0.8 : 1);
-    push = 9;
-    friction = smooth ? 1.1 : 2.5;
+  } else if (you.mode === "ride") {
+    const s = you.mount.stats;
+    const bike = you.mount.kind === "bike";
+    top = (smooth ? s.top : s.grass) + (bike ? level("biking") * 0.3 : 0);
+    if (you.wagon) top *= 0.8;
+    push = s.push;
+    friction = bike && !smooth ? 2.5 : s.friction;
   } else {
     top = you.running ? 8 : 4.5;
     push = 30;
@@ -157,23 +230,23 @@ function handling(smooth, depth) {
   return { top: top, push: push, friction: friction };
 }
 
-// Runs every frame. Returns what you arrived at (if a click target was reached), else null.
+
+/* ===== Every frame ===== */
+// Returns what you arrived at (if a click target was reached), else null.
 export function updateYou(dt, time, camYaw) {
   let arrivedAt = null;
   const dir = you.busy ? { x: 0, z: 0 } : wantedDirection(camYaw);
   if (dir.arrived && you.goingTo) { arrivedAt = you.goingTo; you.goingTo = null; }
   const pushing = dir.x !== 0 || dir.z !== 0;
-  if (pushing && you.busy) you.busy = null;
 
   // --- Water ---
   const onRoadHere = roadQuery(you.x, you.z).dist < ROAD_HALF_WIDTH;
   const depth = onRoadHere ? 0 : WATER_LEVEL - heightAt(you.x, you.z);
-  you.swimming = depth > 0.9;
-  if (you.swimming && you.mode === "board") { setMode("walk"); ui.toast("Board under your arm. Swimming!"); }
+  you.swimming = depth > 0.9 && you.mode !== "ride";
+  if (you.swimming && you.mode === "board") { setMode("walk"); ui.toast("Board in your backpack. Swimming!"); }
 
   // --- Running: Shift, while walking, as long as there's energy ---
-  const wantsRun = held.has("shift") && you.mode === "walk" && !you.swimming && pushing;
-  if (wantsRun && you.energy > 0) {
+  if (held.has("shift") && you.mode === "walk" && !you.swimming && pushing && you.energy > 0) {
     you.running = true;
     you.energy = Math.max(0, you.energy - dt * 12 / (1 + level("running") * 0.1));
   } else {
@@ -182,10 +255,9 @@ export function updateYou(dt, time, camYaw) {
   }
 
   // --- Speed: push towards where you want to go, or roll on and slow down ---
-  const smooth = onRoadHere || (Math.abs(you.x - TOWN.x) < SQUARE_HALF && Math.abs(you.z - TOWN.z) < SQUARE_HALF);
+  const smooth = onRoadHere || (Math.abs(you.x - TOWN.x) < SQUARE_HALF && Math.abs(you.z - TOWN.z) < SQUARE_HALF) || you.lastOn !== null;
   const h = handling(smooth, depth);
   if (you.grind) {
-    // Locked to the rail: no pushing; only a little friction.
     const f = Math.max(0, 1 - 0.3 * dt);
     you.vx *= f;
     you.vz *= f;
@@ -203,115 +275,155 @@ export function updateYou(dt, time, camYaw) {
       you.vz *= f;
     }
   }
-  if (you.mode !== "walk" && !smooth && pushing && !you.warnedGrass && you.air === 0) {
-    ui.toast("Grass is slow going. Roads and the square are smooth.");
+  if (you.mode === "board" && !smooth && pushing && !you.warnedGrass && you.air === 0) {
+    ui.toast("Grass is slow on a board. Roads, squares and skate parks are smooth.");
     you.warnedGrass = true;
   }
 
-  // --- Move, but not through walls. Try x and z separately, so you slide along walls. ---
+  // --- Move, but not through walls (or into deep water while riding) ---
   const speed = Math.hypot(you.vx, you.vz);
   const nx = you.x + you.vx * dt;
   const nz = you.z + you.vz * dt;
-  const bikeInWater = you.mode === "bike" && WATER_LEVEL - heightAt(nx, nz) > 0.5 && roadQuery(nx, nz).dist >= ROAD_HALF_WIDTH;
-  if (bikeInWater) {
+  const deep = you.mode === "ride" && WATER_LEVEL - heightAt(nx, nz) > 0.6 && roadQuery(nx, nz).dist >= ROAD_HALF_WIDTH;
+  if (deep) {
     you.vx = 0; you.vz = 0;
-    ui.toast("Bikes don't swim. Get off first.");
+    ui.toast("Too deep to ride. F to get off and swim.");
   } else {
     if (!blocked(nx, you.z, 0.35)) you.x = nx; else you.vx = 0;
     if (!blocked(you.x, nz, 0.35)) you.z = nz; else you.vz = 0;
   }
-  if (speed > 0.3) you.heading = Math.atan2(you.vx, you.vz);
+  if (speed > 0.3 && !you.qpReturn) you.heading = Math.atan2(you.vx, you.vz);
 
   // --- XP that trickles in from moving ---
   const dist = speed * dt;
   if (you.mode === "board" && smooth && you.air === 0) trickleXp("skating", dist * 0.3);
-  if (you.mode === "bike" && you.air === 0) trickleXp("biking", dist * 0.25);
+  if (you.mode === "ride" && you.mount.kind === "bike" && you.air === 0) trickleXp("biking", dist * 0.25);
   if (you.running) trickleXp("running", dist * 0.5);
 
-  // --- The ramp: leaving its high end fast launches you ---
-  const ramp = rampHeight(you.x, you.z);
-  if (you.mode !== "walk" && you.air === 0 && you.lastRamp > 0.7 && ramp === 0 && speed > 3) {
-    you.air = you.lastRamp;
-    you.vy = 2.5 + speed * 0.35;
-    you.trick = you.mode === "board" ? "360 flip" : "tailwhip";
-    startAir();
-  }
-  you.lastRamp = ramp;
-
-  // --- In the air: gravity, landing, and catching a rail ---
+  // --- The ground, and flying off it ---
   const ground = groundAt(you.x, you.z);
+  if (!you.grind && you.air === 0 && you.mode !== "walk") {
+    const was = you.lastOn;
+    // A quarter pipe's top: straight up, and you'll come back down going the other way.
+    if (ground.on && atQuarterTop(ground.on, you.x, you.z)) {
+      const o = ground.on;
+      const into = you.vx * o.sin + you.vz * o.cos;   // speed towards the top
+      if (into > 2) {
+        you.air = 0.01;
+        you.vy = into * o.lip;
+        you.qpReturn = { vx: -you.vx * 0.85, vz: -you.vz * 0.85 };
+        you.vx *= 0.04;
+        you.vz *= 0.04;
+        you.trick = you.mode === "board" ? "frontside air" : "wall ride";
+        startAir();
+      }
+    } else if (was && ground.on !== was && ground.y < you.lastGround - 0.25) {
+      // You left the obstacle and the ground dropped away: off the end of a kicker or a box.
+      // (Rolling down a slope of the same obstacle doesn't count.)
+      you.air = you.lastGround - ground.y;
+      you.vy = was.lip * speed;
+      if (was.lip > 0.3) {
+        you.trick = you.mode === "board" ? (was.type === "kicker" ? "360 flip" : "kickflip") : (you.mount.kind === "bike" ? "tailwhip" : you.mount.stats.trick);
+      }
+      startAir();
+    }
+  }
+
+  // --- In the air: gravity, landing, catching a rail; or locked onto a grind ---
   if (you.grind) {
-    const r = you.grind;
-    const len = Math.hypot(r.bx - r.ax, r.bz - r.az);
-    const t = ((you.x - r.ax) * (r.bx - r.ax) + (you.z - r.az) * (r.bz - r.az)) / (len * len);
+    const g = you.grind.grind;
+    const lx = g.bx - g.ax, lz = g.bz - g.az;
+    const t = ((you.x - g.ax) * lx + (you.z - g.az) * lz) / (lx * lx + lz * lz);
     trickleXp("skating", 8 * dt);
     if (t < 0 || t > 1 || speed < 1) {
-      // Off the end of the rail: drop down.
       you.grind = null;
-      you.air = Math.max(0.01, r.top - ground);
+      you.air = Math.max(0.01, g.top - ground.y);
       you.vy = 1.5;
       you.trick = null;
       startAir();
     } else {
-      you.air = r.top - ground;
+      you.air = g.top - ground.y;
     }
   } else if (you.air > 0 || you.vy > 0) {
     you.vy -= GRAVITY * dt;
     you.air += you.vy * dt;
     you.airTime += dt;
-    if (you.mode === "board" && you.vy < 0) catchRail(ground, speed);
-    if (!you.grind && you.air <= 0) {
-      you.air = 0;
-      you.vy = 0;
-      if (you.trick) {
-        ui.toast(trickName(you.trick) + " landed!");
-        gainXp(you.mode === "bike" ? "biking" : "skating", you.trick === "bunny hop" ? 5 : you.trick === "360 flip" ? 30 : 15);
-      }
-      you.trick = null;
-    }
+    if (you.mode === "board" && you.vy < 0) catchGrind(ground.y);
+    if (!you.grind && you.air <= 0) land();
   }
+  you.lastGround = ground.y;
+  you.lastOn = you.air === 0 && !you.grind ? ground.on : null;
 
-  // --- Put the body where you are, and animate it ---
+  // --- Put the body (and what you ride) where you are, and animate ---
+  placeBody(ground.y, dt, time, speed);
+  if (you.wagon) pullWagon();
+  return arrivedAt;
+}
+
+function land() {
+  you.air = 0;
+  you.vy = 0;
+  if (you.qpReturn) {
+    you.vx = you.qpReturn.vx;
+    you.vz = you.qpReturn.vz;
+    you.heading = Math.atan2(you.vx, you.vz);
+    you.qpReturn = null;
+  }
+  if (you.trick) {
+    ui.toast(you.trick.charAt(0).toUpperCase() + you.trick.slice(1) + " landed!");
+    const big = you.trick === "360 flip" || you.trick === "frontside air";
+    const skill = you.mode === "board" ? "skating" : (you.mode === "ride" && you.mount.kind === "bike" ? "biking" : null);
+    if (skill) gainXp(skill, you.trick === "bunny hop" ? 5 : big ? 30 : 15);
+  }
+  you.trick = null;
+}
+
+// Falling onto a rail or ledge while rolling along it: lock on.
+function catchGrind(groundY) {
+  obstaclesNear(you.x, you.z).forEach(function (o) {
+    if (you.grind || !o.grind) return;
+    const g = o.grind;
+    const lx = g.bx - g.ax, lz = g.bz - g.az;
+    const len = Math.hypot(lx, lz);
+    const t = ((you.x - g.ax) * lx + (you.z - g.az) * lz) / (len * len);
+    if (t < 0 || t > 1) return;
+    const side = Math.hypot(you.x - (g.ax + lx * t), you.z - (g.az + lz * t));
+    const feet = groundY + you.air;
+    const along = (you.vx * lx + you.vz * lz) / len;
+    if (side < 0.7 && Math.abs(feet - g.top) < 0.45 && Math.abs(along) > 2) {
+      you.grind = o;
+      you.vx = lx / len * along;
+      you.vz = lz / len * along;
+      you.x = g.ax + lx * t;
+      you.z = g.az + lz * t;
+      you.vy = 0;
+      you.trick = null;
+      you.qpReturn = null;
+      ui.toast(o.type === "ledge" ? "Ledge grind!" : "Grind!");
+      gainXp("skating", 10);
+    }
+  });
+}
+
+function placeBody(groundY, dt, time, speed) {
   const g = you.person.group;
-  let y = ground + you.air;
-  if (you.swimming) y = WATER_LEVEL - 1.35;        // shoulders under, head above
+  const m = you.mount;
+  let y = groundY + you.air;
+  if (you.swimming) y = WATER_LEVEL - 1.35;
   if (you.mode === "board") y += 0.18;
-  if (you.mode === "bike") y += 0.38;
+  if (m) {
+    // What you ride goes where you are; you sit on top of it.
+    const thing = m.thing.group;
+    thing.position.set(you.x, groundY + you.air, you.z);
+    thing.rotation.set(0, you.heading, 0);
+    y += m.stats.seat;
+  }
   g.position.set(you.x, y, you.z);
   let turn = you.heading - g.rotation.y;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));   // the short way round
   g.rotation.y += turn * Math.min(1, dt * 10);
+  if (m) g.rotation.y = you.heading;
   animate(time, speed, turn);
-
-  if (you.wagon) updateWagon();
-  return arrivedAt;
-}
-
-function trickName(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
-
-// Falling onto a rail while rolling along it: lock on.
-function catchRail(ground, speed) {
-  rails.forEach(function (r) {
-    if (you.grind) return;
-    const lx = r.bx - r.ax, lz = r.bz - r.az;
-    const len = Math.hypot(lx, lz);
-    const t = ((you.x - r.ax) * lx + (you.z - r.az) * lz) / (len * len);
-    if (t < 0 || t > 1) return;
-    const side = Math.hypot(you.x - (r.ax + lx * t), you.z - (r.az + lz * t));
-    const feet = ground + you.air;
-    const along = (you.vx * lx + you.vz * lz) / len;   // speed along the rail
-    if (side < 0.6 && Math.abs(feet - r.top) < 0.45 && Math.abs(along) > 2) {
-      you.grind = r;
-      you.vx = lx / len * along;   // keep only the speed along the rail
-      you.vz = lz / len * along;
-      you.x = r.ax + lx * t;
-      you.z = r.az + lz * t;
-      you.vy = 0;
-      you.trick = null;
-      ui.toast("Grind!");
-      gainXp("skating", 10);
-    }
-  });
 }
 
 function animate(time, speed, turn) {
@@ -319,10 +431,10 @@ function animate(time, speed, turn) {
   const g = p.group;
   g.rotation.z = 0;
   you.board.rotation.set(0, 0, 0);
-  you.bike.userData.frame.rotation.set(0, 0, 0);
-  you.bike.rotation.x = 0;
-  // How far through the jump you are, 0 to 1, for spinning tricks once.
-  const progress = Math.min(1, you.airTime / Math.max(0.3, you.airDuration));
+  p.armL.rotation.z = 0;
+  p.armR.rotation.z = 0;
+  const progress = Math.min(1, you.airTime / you.airDuration);
+  const m = you.mount;
 
   if (you.swimming) {
     swing(p, time, 0.4);
@@ -330,39 +442,41 @@ function animate(time, speed, turn) {
     p.armR.rotation.x = time * 5 + Math.PI;
   } else if (you.mode === "board") {
     swing(p, time, 0);
-    p.armL.rotation.z = 0.5;    // arms out for balance
+    p.armL.rotation.z = 0.5;
     p.armR.rotation.z = -0.5;
     g.rotation.z = you.air === 0 ? -turn * 0.3 : 0;
     if (you.trick === "kickflip") you.board.rotation.z = progress * Math.PI * 2;
     if (you.trick === "360 flip") { you.board.rotation.z = progress * Math.PI * 2; you.board.rotation.y = progress * Math.PI * 2; }
+    if (you.trick === "frontside air") g.rotation.y += progress * Math.PI;   // turn round in the air
     if (you.grind) p.legL.rotation.x = 0.3;
-  } else if (you.mode === "bike") {
-    // Pedalling: legs go round with speed; hands on the bars.
+  } else if (m && m.kind === "bike") {
     swing(p, time, speed > 0.5 && you.air === 0 ? 0.7 : 0, speed * 1.5);
     p.armL.rotation.x = -1.1;
     p.armR.rotation.x = -1.1;
-    p.armL.rotation.z = 0;
-    p.armR.rotation.z = 0;
-    if (you.trick === "tailwhip") you.bike.userData.frame.rotation.y = progress * Math.PI * 2;
-    if (you.trick === "bunny hop") you.bike.rotation.x = -Math.sin(progress * Math.PI) * 0.4;
-  } else {
-    p.armL.rotation.z = 0;
-    p.armR.rotation.z = 0;
-    if (!you.busy) swing(p, time, speed > 0.3 ? Math.min(1, speed / 4.5) : 0, you.running ? 13 : 9);
+    const frame = m.thing.group.userData.frame;
+    frame.rotation.set(0, you.trick === "tailwhip" ? progress * Math.PI * 2 : 0, 0);
+    m.thing.group.rotation.x = you.trick === "bunny hop" ? -Math.sin(progress * Math.PI) * 0.4 : 0;
+  } else if (m) {
+    // Sitting on an animal or on someone's back: legs forward, hands down. They do the walking.
+    p.legL.rotation.x = -1.3;
+    p.legR.rotation.x = -1.3;
+    p.armL.rotation.x = -0.6;
+    p.armR.rotation.x = -0.6;
+    animateCreature(m.thing, time, speed > 0.3 ? Math.min(1, speed / 3) : 0, 4 + speed * 1.2);
+  } else if (!you.busy) {
+    swing(p, time, speed > 0.3 ? Math.min(1, speed / 4.5) : 0, you.running ? 13 : 9);
   }
 }
 
-// The wagon hangs 2 units behind the bike on its handle, and is pulled along.
-function updateWagon() {
-  const w = you.wagonMesh;
+// The wagon hangs 2 units behind you on its handle, and is pulled along.
+function pullWagon() {
+  const w = you.wagon.group;
   const dx = w.position.x - you.x, dz = w.position.z - you.z;
   const d = Math.hypot(dx, dz) || 1;
   w.position.x = you.x + dx / d * 2;
   w.position.z = you.z + dz / d * 2;
-  w.position.y = groundAt(w.position.x, w.position.z);
+  w.position.y = standHeight(w.position.x, w.position.z);
   w.rotation.y = Math.atan2(you.x - w.position.x, you.z - w.position.z);
-  const shown = save.wagon > 0 ? Math.ceil(save.wagon * 6 / 20) : 0;
-  w.userData.logs.children.forEach(function (log, i) { log.visible = i < shown; });
 }
 
 
@@ -376,7 +490,6 @@ export function updateCamera(dt) {
   const p = you.person.group.position;
   cam.focus.lerp(new THREE.Vector3(p.x, p.y + 1.4, p.z), Math.min(1, dt * 6));
   // If the camera would end up inside a building, move it closer to you until it's out.
-  // (blocked() only knows footprints, so above the rooftops (y > 16) anything goes.)
   let d = cam.distance;
   for (; d > 3; d -= 0.5) {
     const x = cam.focus.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * d;
@@ -389,7 +502,8 @@ export function updateCamera(dt) {
     cam.focus.y + Math.sin(cam.pitch) * d,
     cam.focus.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * d
   );
-  const floor = heightAt(camera.position.x, camera.position.z) + 1;   // never under a hill
+  const floor = heightAt(camera.position.x, camera.position.z) + 1;
   if (camera.position.y < floor) camera.position.y = floor;
   camera.lookAt(cam.focus);
 }
+

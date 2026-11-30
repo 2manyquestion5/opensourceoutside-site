@@ -7,9 +7,12 @@
     shapes.js    every 3D thing, built from boxes and cones. Doesn't know where things go.
     state.js     what the game remembers about you: the save, backpack, skills.
     world.js     the world around you in chunks: ground, roads, trees, worn things, walls.
-    city.js      the old city: square, shops, row houses, park, ramp, rail, bike rack, crew.
-    you.js       you and how you move (momentum, board, bike, tricks), and the camera.
-    actions.js   what happens when you use things: fixing, chopping, planting, shops.
+    obstacles.js everything you can skate: kickers, quarter pipes, fun boxes, ledges, rails.
+    creatures.js people and animals walking about (and how each one rides).
+    city.js      the old city: square, shops, row houses, park, skate spots, street life, crew.
+    you.js       you and how you move (momentum, board, riding, tricks), and the camera.
+    actions.js   what happens when you use things: F, riding, fixing, chopping, planting, shops.
+    build.js     building with logs: the build menu (C) and placing things.
     quests.js    the baker's quest.
     ui.js        everything on top: quest box, backpack, dialogs, skills, map.
 
@@ -18,15 +21,15 @@
 */
 
 import * as THREE from "./vendor/three.module.js";
-import { WATER_LEVEL, TOWN } from "./js/land.js";
+import { WATER_LEVEL, TOWN, skatePark } from "./js/land.js";
 import { windowGlass } from "./js/shapes.js";
 import { save, store } from "./js/state.js";
-import { scene, clickables, groundMeshes, updateChunks, loadPlantedTrees, updatePlantedTrees, CHUNK } from "./js/world.js";
-import { buildCity, updateCity, setRackBikes, crew } from "./js/city.js";
+import { scene, clickables, groundMeshes, updateChunks, loadPlantedTrees, updatePlantedTrees, loadYourThings, CHUNK, trees, bikes, wagons } from "./js/world.js";
+import { buildCity, updateCity, crew, park, shops } from "./js/city.js";
+import { creatures, updateCreatures } from "./js/creatures.js";
 import { you, held, buildYou, setMode, jump, updateYou, camera, cam, updateCamera } from "./js/you.js";
-import { interact, updateActions, plant } from "./js/actions.js";
-import { trees } from "./js/world.js";
-import { park, shops, rack } from "./js/city.js";
+import { interact, updateActions, plant, pressF, fPrompt } from "./js/actions.js";
+import { toggleMenu, placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/build.js";
 import { ui } from "./js/ui.js";
 
 
@@ -73,17 +76,18 @@ canvas.addEventListener("pointerup", function (event) {
 });
 
 // How close you walk to each kind of thing before using it.
-const STOP_AT = { npc: 3.2, tree: 1.6, rack: 2, item: 2, crew: 2 };
+const STOP_AT = { npc: 3.2, tree: 1.6, item: 2, crew: 2, creature: 2, bike: 1.8, board: 1.2, wagon: 2.2, built: 2.5 };
 
 // A click: something you can use? Walk there and use it. The ground? Walk there.
 function clickAt(sx, sy) {
   const pointer = new THREE.Vector2(sx / window.innerWidth * 2 - 1, -(sy / window.innerHeight) * 2 + 1);
+  if (place()) return;   // building: a click places it
   raycaster.setFromCamera(pointer, camera);
   ui.hideDialog();
   you.busy = null;
   const hit = raycaster.intersectObjects(Array.from(clickables), true)[0];
   if (hit && hit.object.userData.thing) {
-    const thing = hit.object.userData.thing;
+    const thing = Object.assign({}, hit.object.userData.thing, { creature: hit.object.userData.creature });
     const p = new THREE.Vector3();
     hit.object.getWorldPosition(p);
     you.target = { x: p.x, z: p.z };
@@ -116,19 +120,24 @@ document.addEventListener("keydown", function (event) {
   if (!started) return;
   if (key === " ") { event.preventDefault(); jump(); }
   if (key === "b") toggleBoard();
+  if (key === "f") pressF();
+  if (key === "c") toggleMenu();
+  if (key === "r") turnPlacing();
+  if (key === "enter") place();
   if (key === "m") ui.toggleMap();
   if (key === "k") ui.toggleSkills();
-  if (key === "escape") ui.closeAll();
+  if (key === "escape") { ui.closeAll(); cancelPlacing(); }
 });
 document.addEventListener("keyup", function (event) { held.delete(event.key.toLowerCase()); });
 window.addEventListener("blur", function () { held.clear(); });
 
 function toggleBoard() {
-  if (you.mode === "bike") { ui.toast("Return the bike at the rack first."); return; }
+  if (you.mount) { ui.toast("Get off first (F)."); return; }
   if (you.swimming) return;
   setMode(you.mode === "board" ? "walk" : "board");
 }
 document.getElementById("board-button").addEventListener("click", toggleBoard);
+document.getElementById("build-button").addEventListener("click", toggleMenu);
 
 document.getElementById("start-button").addEventListener("click", function () {
   started = true;
@@ -136,9 +145,8 @@ document.getElementById("start-button").addEventListener("click", function () {
   document.querySelector(".hud-top").hidden = false;
   document.getElementById("backpack").hidden = false;
   if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
-  ui.showDialog("Crew", "Morning! Welcome to the old town. The baker on the square is looking for help. Grab your board (B) or have a look around.", [
-    { label: "Grab my board", main: true, run: function () { setMode("board"); ui.hideDialog(); } },
-    { label: "I'll walk", run: ui.hideDialog },
+  ui.showDialog("Crew", "Morning! Welcome to the old town. There's a board by your feet and bikes by the bike shop: walk up and press F. The baker on the square is looking for help.", [
+    { label: "Let's go", main: true, run: ui.hideDialog },
   ]);
 });
 
@@ -193,6 +201,7 @@ document.getElementById("theme-button").addEventListener("click", function () {
 
 /* ===== The game loop ===== */
 let lastChunk = "";
+let promptTimer = 0;
 let last = performance.now();
 
 function tick(now) {
@@ -203,6 +212,11 @@ function tick(now) {
   const arrived = updateYou(dt, time, cam.yaw);
   if (arrived) interact(arrived);
   updateActions(dt, time);
+  updateCreatures(dt, time);
+  updatePlacing();
+  // What F would do: worked out 5 times a second (it checks everything nearby, so not every frame).
+  promptTimer -= dt;
+  if (promptTimer <= 0) { promptTimer = 0.2; ui.prompt(started ? fPrompt() : null); }
   updateCity(dt, time, you.x, you.z);
   updatePlantedTrees(Date.now());
   updateCamera(dt);
@@ -226,7 +240,7 @@ window.addEventListener("resize", resize);
 resize();
 buildCity();
 buildYou();
-setRackBikes(3);
+loadYourThings();
 loadPlantedTrees();
 applyTime();
 store();
@@ -234,4 +248,5 @@ updateChunks(you.x, you.z);
 requestAnimationFrame(tick);
 
 // For testing in the browser console: window.oso.you, window.oso.save
-window.oso = { scene: scene, camera: camera, you: you, save: save, crew: crew, TOWN: TOWN, interact: interact, setMode: setMode, jump: jump, trees: trees, park: park, shops: shops, rack: rack, plant: plant, held: held };
+window.oso = { scene: scene, you: you, save: save, TOWN: TOWN, interact: interact, setMode: setMode, jump: jump, trees: trees,
+  park: park, plant: plant, skatePark: skatePark, held: held, bikes: bikes, wagons: wagons, creatures: creatures, pressF: pressF, toggleMenu: toggleMenu, place: place };

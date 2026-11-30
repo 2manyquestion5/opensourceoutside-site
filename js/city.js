@@ -7,8 +7,8 @@
     Row houses      narrow, tall houses with pointed gables, built along every street in the city.
                     All of them together are ONE mesh (see Batch in shapes.js), so it stays fast.
     The park        grass, trees and benches west of the square. Plant your quest tree here.
-    Skate spots     a ramp and a rail on the square.
-    The bike rack   in front of the bike shop: borrow a bike, hook on a wagon.
+    Skate spots     a kicker, a rail, a fun box and a ledge on the square (see obstacles.js).
+    Street life     bikes lying on the square, a board by your feet, people walking about.
     The crew        one of our crew, fixing benches round the fountain, forever.
 
   Positions are written relative to the town centre with L(x, z), so the layout reads like a plan.
@@ -20,16 +20,16 @@ import {
   part, BOX, buildPerson, buildBike, buildTree, buildItem, swing, brickTexture,
   Batch, gableGeometry, windowGlass,
 } from "./shapes.js";
-import { scene, clickables, groundMeshes, addSolid } from "./world.js";
+import { scene, clickables, groundMeshes, addSolid, addBike, addBoard } from "./world.js";
+import { makeObstacle, addObstacle } from "./obstacles.js";
+import { spawnCreature } from "./creatures.js";
+import { save } from "./state.js";
 
 const H = TOWN.height;
 function L(x, z) { return { x: TOWN.x + x, z: TOWN.z + z }; }
 
 export const shops = [];     // { kind, name, x, z, w, d, hide: [things to hide when you're inside] }
-export const ramps = [];     // { x0, x1, z0, z1, h }: rises from x0 to x1 (towards east)
-export const rails = [];     // { ax, az, bx, bz, top }: a straight rail from a to b
 export const park = { x: L(-32, 12).x, z: L(-32, 12).z, r: 9 };
-export const rack = { x: L(6, 13).x, z: L(6, 13).z, bikes: [] };
 
 // Text on a small canvas, used as a texture for shop signs.
 function signTexture(text, bg) {
@@ -131,55 +131,32 @@ function buildShop(o) {
 }
 
 
-/* ===== Skate spots: a ramp and a rail, in a line, so you can launch off one onto the other ===== */
+/* ===== Skate spots on the square =====
+   A kicker and a rail in a line (launch off one onto the other), a fun box and a ledge. */
 function buildSkateSpots() {
-  // The ramp: a wedge, 3.5 long, 2.4 wide, rising to 1.1 towards the east.
-  const a = L(3.8, 7);
-  const shape = new THREE.Shape();
-  shape.moveTo(0, 0);
-  shape.lineTo(3.5, 0);
-  shape.lineTo(3.5, 1.1);
-  shape.lineTo(0, 0);
-  const wedge = new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: false }).translate(0, 0, -1.2);
-  scene.add(part(wedge, "#8a8494", a.x, H + 0.05, a.z));
-  ramps.push({ x0: a.x, x1: a.x + 3.5, z0: a.z - 1.2, z1: a.z + 1.2, h: 1.1 });
-
-  // The rail: a metal bar on three posts, its top 0.8 above the square.
-  const r0 = L(9.5, 7), r1 = L(17, 7);
-  const top = H + 0.85;
-  scene.add(part(BOX(r1.x - r0.x, 0.1, 0.1), "#d0d4dc", (r0.x + r1.x) / 2, top, r0.z));
-  [r0.x + 0.3, (r0.x + r1.x) / 2, r1.x - 0.3].forEach(function (x) {
-    scene.add(part(BOX(0.08, 0.8, 0.08), "#6a6e78", x, H + 0.45, r0.z));
+  const y = H + 0.05;
+  [["kicker", 5.5, 7, 3.5], ["rail", 13.5, 7, 7.5], ["funbox", 10, -5, 6], ["ledge", -8, 6, 4]].forEach(function (s) {
+    const c = L(s[1], s[2]);
+    addObstacle(makeObstacle(s[0], c.x, c.z, Math.PI / 2, y, { l: s[3], owner: "city" }), scene);
   });
-  rails.push({ ax: r0.x, az: r0.z, bx: r1.x, bz: r1.z, top: top + 0.05 });
 }
 
-// How high the ramp lifts you at (x, z): 0 off the ramp, up to its full height at the high end.
-export function rampHeight(x, z) {
-  for (const r of ramps) {
-    if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r.h * (x - r.x0) / (r.x1 - r.x0);
+// Bikes on the square, a board for you to pick up, and people out and about.
+function buildStreetLife() {
+  [[6, 11], [6, 13], [6, 15]].forEach(function (p, i) {
+    const id = "bike:city:" + i;
+    if (save.bikes[id]) return;   // you've moved it: it's loaded from the save instead
+    const c = L(p[0], p[1]);
+    addBike({ id: id, x: c.x, z: c.z, angle: Math.PI / 2 }, scene);
+  });
+  if (!save.taken.includes("board:start")) {
+    const c = L(3.5, 8.5);
+    addBoard({ id: "board:start", x: c.x, z: c.z }, scene);
   }
-  return 0;
-}
-
-
-/* ===== The bike rack: three bikes to borrow ===== */
-function buildRack() {
-  scene.add(part(BOX(0.1, 0.6, 4), "#6a6e78", rack.x, H + 0.3, rack.z));
-  ["#c8503a", "#3f68b0", "#4a9a5a"].forEach(function (colour, i) {
-    const bike = buildBike(colour);
-    bike.position.set(rack.x + 0.6, H, rack.z - 1.4 + i * 1.4);
-    bike.rotation.y = Math.PI / 2;
-    bike.traverse(function (m) { m.userData.thing = { kind: "rack" }; });
-    scene.add(bike);
-    clickables.add(bike);
-    rack.bikes.push(bike);
-  });
-}
-
-// Show as many bikes in the rack as are there (one is gone while you ride it).
-export function setRackBikes(n) {
-  rack.bikes.forEach(function (b, i) { b.visible = i < n; });
+  [[-6, -8], [8, 4], [-14, 8], [14, -8], [-4, 17], [4, -18], [-30, 8], [-34, 16], [0, 30], [30, -14], [-28, -14], [-10, -6]]
+    .forEach(function (p) { const c = L(p[0], p[1]); spawnCreature("person", c.x, c.z, scene); });
+  const d = L(-30, 14);
+  spawnCreature("dog", d.x, d.z, scene);
 }
 
 
@@ -402,7 +379,7 @@ export function buildCity() {
     },
   });
   buildSkateSpots();
-  buildRack();
+  buildStreetLife();
   buildPark();
   buildCrew();
   const houses = buildHouses();

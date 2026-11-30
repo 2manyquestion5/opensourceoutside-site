@@ -454,3 +454,29 @@ kbd {
   .backpack { width: 172px; }
   .slot { font-size: 17px; }
 }
+
+
+/* ===== BUILD MENU (left side) and the F prompt ===== */
+.build-box {
+  position: fixed;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(300px, 80vw);
+  z-index: 6;
+}
+.build-list { display: grid; gap: 6px; margin: 10px 0; }
+.build-item { text-align: left; font-size: 12px; }
+
+.prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 200px;
+  transform: translateX(-50%);
+  font-family: "Silkscreen", monospace;
+  font-size: 15px;
+  color: var(--yellow);
+  background: var(--veil);
+  padding: 4px 10px;
+  pointer-events: none;
+}

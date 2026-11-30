@@ -1,26 +1,36 @@
 /*
   actions.js: what happens when you use things.
 
-  You click something; you.js walks you there; when you arrive, interact() gets the thing that
-  was clicked, as { kind, id }. Each kind has its own dialog with buttons (actions):
+  Two ways to use something:
+    F        the nearest thing within reach: get on a bike, person or animal; pick up a board;
+             hook on a wagon (while riding). F while riding gets off.
+    click    you walk there, then interact() opens its dialog with buttons.
 
-    item   a worn thing out in the world: fix it, put it on your map
-    tree   cut it down (needs an axe), for a log
-    npc    a shopkeeper (id = which shop)
-    rack   the bike rack: borrow or return a bike, hook on the wagon
-    crew   one of our crew, for a chat
+  Kinds of things (userData.thing.kind):
+    item      a worn thing: fix it, put it on your map
+    tree      cut it down (needs an axe), for a log
+    npc       a shopkeeper (id = which shop)
+    crew      one of our crew, for a chat
+    creature  a person or animal: ride it
+    bike      a bike lying around: ride it
+    board     a skateboard lying around: pick it up
+    wagon     one of your wagons: move logs in or out, hook it on
+    built     something you built: pick it up
 
-  Also here: chopping (takes a few swings, done over time in updateActions), planting, and
-  using things in your backpack.
+  Also here: chopping (a few swings, done over time in updateActions), planting, and using
+  things in your backpack.
 */
 
 import { TOWN, SQUARE_HALF, WATER_LEVEL, ROAD_HALF_WIDTH, roadQuery, heightAt } from "./land.js";
-import { items, trees, placeItem, placeTree, addPlantedTree, blocked } from "./world.js";
-import { park, setRackBikes } from "./city.js";
+import { items, trees, bikes, boards, wagons, built, placeItem, placeTree, addPlantedTree, removeBoard, blocked, showWagonLogs } from "./world.js";
+import { creatures, MOUNTS } from "./creatures.js";
+import { park } from "./city.js";
 import { ITEM_INFO } from "./shapes.js";
-import { save, store, give, take, has, count, gainXp, level, MAX_LOGS_CARRIED, WAGON_SLOTS } from "./state.js";
-import { questBox, setStep, logsTotal, LOGS_WANTED } from "./quests.js";
-import { you, setMode, setWagon } from "./you.js";
+import { TYPES } from "./obstacles.js";
+import { save, store, give, take, has, count, gainXp, level, freeSlots, WAGON_SLOTS } from "./state.js";
+import { questBox, setStep, LOGS_WANTED } from "./quests.js";
+import { logsAvailable, takeLogs, pickUpBuilt } from "./build.js";
+import { you, setMode, mount, dismount, hookWagon, unhookWagon } from "./you.js";
 import { ui } from "./ui.js";
 
 const CREW_LINES = [
@@ -28,17 +38,128 @@ const CREW_LINES = [
   "Every round it gets a bit better.",
   "Found anything broken out there? Fix it and put it on your map.",
   "The baker's been asking around for help. Bakery's on the square.",
+  "Got logs? Press C and build yourself a ramp.",
 ];
+
+const bye = { label: "Bye", run: function () { ui.hideDialog(); } };
 
 export function interact(thing) {
   if (thing.kind === "item" && items.has(thing.id)) showItemDialog(items.get(thing.id));
   else if (thing.kind === "tree" && trees.has(thing.id)) treeDialog(trees.get(thing.id));
   else if (thing.kind === "npc") shopkeeper(thing.id);
-  else if (thing.kind === "rack") rackDialog();
-  else if (thing.kind === "crew") ui.showDialog("Crew", CREW_LINES[Math.floor(Math.random() * CREW_LINES.length)], [{ label: "Bye", run: ui.hideDialog }]);
+  else if (thing.kind === "crew") ui.showDialog("Crew", CREW_LINES[Math.floor(Math.random() * CREW_LINES.length)], [bye]);
+  else if (thing.kind === "creature" && thing.creature) creatureDialog(thing.creature);
+  else if (thing.kind === "bike" && bikes.has(thing.id)) rideDialog("Bike", "A bike, free to ride. F gets you on and off.", "bike", bikes.get(thing.id));
+  else if (thing.kind === "board" && boards.has(thing.id)) pickUpBoard(boards.get(thing.id));
+  else if (thing.kind === "wagon" && wagons.has(thing.id)) wagonDialog(wagons.get(thing.id));
+  else if (thing.kind === "built" && built.has(thing.id)) {
+    const o = built.get(thing.id);
+    ui.showDialog(TYPES[o.type].name, "You built this. Pick it up to get the logs back.", [
+      { label: "Pick it up", run: function () { pickUpBuilt(o); ui.hideDialog(); } }, bye,
+    ]);
+  }
 }
 
-const bye = { label: "Bye", run: function () { ui.hideDialog(); } };
+
+/* ===== F: use the nearest thing ===== */
+
+// Everything you could use with F, within reach, nearest first.
+function nearby() {
+  const list = [];
+  function add(kind, thing, x, z, label) {
+    const d = Math.hypot(x - you.x, z - you.z);
+    if (d < 2.6) list.push({ kind: kind, thing: thing, d: d, label: label });
+  }
+  bikes.forEach(function (b) { if (!you.mount || you.mount.thing !== b) add("bike", b, b.x, b.z, "Ride the bike"); });
+  creatures.forEach(function (c) { if (!c.ridden) add("creature", c, c.x, c.z, c.kind === "person" ? "Piggyback ride" : "Ride the " + c.kind); });
+  boards.forEach(function (b) { add("board", b, b.x, b.z, "Pick up the board"); });
+  wagons.forEach(function (w) { if (you.wagon !== w) add("wagon", w, w.group.position.x, w.group.position.z, you.mount ? "Hook on the wagon" : "Wagon"); });
+  // Riding and picking up come first; a wagon only when nothing else is close.
+  const rank = { bike: 0, creature: 0, board: 0, wagon: 1 };
+  return list.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || a.d - b.d; });
+}
+
+// The hint at the bottom: what F would do right now.
+export function fPrompt() {
+  if (you.mount) {
+    const w = nearby().find(function (n) { return n.kind === "wagon"; });
+    if (w && !you.wagon) return "F: Hook on the wagon";
+    return "F: Get off";
+  }
+  const n = nearby()[0];
+  return n ? "F: " + n.label : null;
+}
+
+export function pressF() {
+  if (you.busy) return;
+  if (you.mount) {
+    const w = nearby().find(function (n) { return n.kind === "wagon"; });
+    if (w && !you.wagon) hookWagon(w.thing);
+    else dismount();
+    return;
+  }
+  const n = nearby()[0];
+  if (!n) return;
+  if (you.mode === "board") setMode("walk");
+  if (n.kind === "bike") mount("bike", n.thing);
+  else if (n.kind === "creature") mount(n.thing.kind, n.thing);
+  else if (n.kind === "board") pickUpBoard(n.thing);
+  else if (n.kind === "wagon") wagonDialog(n.thing);
+}
+
+
+/* ===== Riding, boards, wagons ===== */
+function rideDialog(name, text, kind, thing) {
+  ui.showDialog(name, text, [
+    { label: "Ride", main: true, run: function () { ui.hideDialog(); if (you.mount) dismount(); mount(kind, thing); } },
+    bye,
+  ]);
+}
+
+const CREATURE_LINES = {
+  person: ["Morning! Lovely day for it.", "Need a lift? Hop on my back, I don't mind.", "Have you seen the skate park outside town?"],
+  horse: ["The horse snorts and looks at you. It seems up for a ride."],
+  cow: ["Moo. The cow chews slowly. It would carry you, slowly."],
+  sheep: ["The sheep looks unsure. But it's soft."],
+  dog: ["The dog wags its tail. Small, but keen."],
+};
+
+function creatureDialog(c) {
+  const lines = CREATURE_LINES[c.kind];
+  rideDialog(c.kind === "person" ? "Someone" : c.kind.charAt(0).toUpperCase() + c.kind.slice(1),
+    lines[Math.floor(Math.random() * lines.length)], c.kind, c);
+}
+
+function pickUpBoard(b) {
+  if (!give("board")) { ui.toast("Your backpack is full."); return; }
+  removeBoard(b);
+  save.taken.push(b.id);
+  store();
+  ui.hideDialog();
+  ui.toast(count("board") > 1 ? "Another board. Spares!" : "Got a board! Press B to ride it.");
+}
+
+function wagonDialog(w) {
+  const actions = [];
+  if (you.mount && you.wagon !== w) actions.push({ label: "Hook it on", main: true, run: function () { hookWagon(w); ui.hideDialog(); } });
+  if (you.wagon === w) actions.push({ label: "Unhook it", run: function () { unhookWagon(); ui.hideDialog(); } });
+  if (count("log") > 0 && w.data.logs < WAGON_SLOTS) actions.push({ label: "Put logs in", run: function () {
+    const n = take("log", Math.min(count("log"), WAGON_SLOTS - w.data.logs));
+    w.data.logs += n;
+    showWagonLogs(w);
+    store();
+    wagonDialog(w);
+  } });
+  if (w.data.logs > 0 && freeSlots() > 0) actions.push({ label: "Take logs out", run: function () {
+    let n = 0;
+    while (w.data.logs > 0 && give("log")) { w.data.logs--; n++; }
+    showWagonLogs(w);
+    store();
+    wagonDialog(w);
+  } });
+  actions.push(bye);
+  ui.showDialog("Wagon", w.data.logs + " / " + WAGON_SLOTS + " logs." + (you.mount ? "" : " Ride up on a bike or an animal and press F to hook it on."), actions);
+}
 
 
 /* ===== Worn things: fix and map ===== */
@@ -68,10 +189,17 @@ function showItemDialog(item) {
 
 /* ===== Trees: chopping ===== */
 
-// Where would a new log go? The wagon first (if it's hooked on and has room), else the backpack.
+// Where would a new log go? A wagon first (hooked on, or one of yours parked within 6 steps,
+// if it has room), else the backpack. Returns the wagon, "backpack", or null (no room).
 function roomForLog() {
-  if (you.wagon && save.wagon < WAGON_SLOTS) return "wagon";
-  if (count("log") < MAX_LOGS_CARRIED && save.inv.includes(null)) return "backpack";
+  if (you.wagon && you.wagon.data.logs < WAGON_SLOTS) return you.wagon;
+  let near = null;
+  wagons.forEach(function (w) {
+    const d = Math.hypot(w.group.position.x - you.x, w.group.position.z - you.z);
+    if (!near && d < 6 && w.data.logs < WAGON_SLOTS) near = w;
+  });
+  if (near) return near;
+  if (save.inv.includes(null)) return "backpack";
   return null;
 }
 
@@ -81,12 +209,13 @@ function treeDialog(tree) {
     return;
   }
   if (!roomForLog()) {
-    ui.showDialog("Tree", "No room for another log. You can carry " + MAX_LOGS_CARRIED + "; a bike wagon carries " + WAGON_SLOTS + ".", [bye]);
+    ui.showDialog("Tree", "Your backpack is full. Build a wagon (C) to carry " + WAGON_SLOTS + " more logs, or put some in one.", [bye]);
     return;
   }
-  ui.showDialog("Tree", "Cut it down for a log? You can plant new ones with saplings.", [
+  ui.showDialog("Tree", "Cut it down for a log?", [
     { label: "Chop", main: true, run: function () {
       ui.hideDialog();
+      if (you.mode === "board") setMode("walk");   // riding is fine: chop from the saddle
       // Fewer swings at higher Woodcutting levels.
       you.busy = { kind: "chop", tree: tree, swings: Math.max(1, 5 - Math.floor(level("woodcutting") / 3)), timer: 0 };
       you.vx = 0;
@@ -110,14 +239,14 @@ export function updateActions(dt, time) {
   b.tree.group.rotation.z = (b.swings % 2 ? 0.05 : -0.05);   // the tree shakes
   if (b.swings > 0) return;
   const where = roomForLog();
-  if (where === "wagon") save.wagon++;
-  else if (where === "backpack") give("log");
+  if (where === "backpack") give("log");
+  else if (where) { where.data.logs++; showWagonLogs(where); }
   save.cut.push(b.tree.id);
   placeTree(b.tree);
   you.busy = null;
   arm.rotation.x = 0;
   gainXp("woodcutting", 25);
-  ui.toast(where === "wagon" ? "A log, into the wagon." : "A log, into your backpack.");
+  ui.toast(where === "backpack" ? "A log, into your backpack." : where ? "A log, into the wagon." : "No room for the log.");
   store();
 }
 
@@ -146,22 +275,23 @@ export function useItem(thing) {
   if (thing === "sapling") plant();
   else if (thing === "bread") { take("bread", 1); you.energy = 100; ui.toast("Fresh bread. Run energy full."); }
   else if (thing === "axe") ui.toast("Click a tree to cut it.");
-  else if (thing === "log") ui.toast("A log. The baker wants these.");
+  else if (thing === "log") ui.toast("A log. Build with it (C), or bring it to the baker.");
+  else if (thing === "board") { if (you.mount) ui.toast("Get off first (F)."); else setMode(you.mode === "board" ? "walk" : "board"); }
 }
 
 
 /* ===== Shopkeepers ===== */
 function shopkeeper(shop) {
   if (shop === "tools") {
-    if (has("axe")) ui.showDialog("Tool shop", "Mind your fingers with that axe.", [bye]);
-    else ui.showDialog("Tool shop", "Need an axe? Borrow this one. Bring it back when you're done, or don't. Tools are for using.", [
+    if (has("axe")) ui.showDialog("Tool shop", "Mind your fingers with that axe. Got logs? Press C to build: ramps, rails, a wagon.", [bye]);
+    else ui.showDialog("Tool shop", "Need an axe? Borrow this one. Tools are for using.", [
       { label: "Take the axe", main: true, run: function () {
         if (give("axe")) { ui.toast("Got an axe"); ui.hideDialog(); } else ui.toast("Your backpack is full.");
       } },
       bye,
     ]);
   } else if (shop === "bikes") {
-    ui.showDialog("Bike shop", "Bikes are free to borrow at the rack outside. Hook on a wagon and it carries " + WAGON_SLOTS + " logs. Jump on a bike for a bunny hop; go fast for a tailwhip.", [bye]);
+    ui.showDialog("Bike shop", "Bikes lie all over town, free for anyone. Walk up, press F, ride. Leave it wherever you like: someone else will ride it next.", [bye]);
   } else if (shop === "bakery") {
     bakery();
   }
@@ -177,11 +307,10 @@ function bakery() {
   } else if (step === 1 || step === 2) {
     ui.showDialog("Baker", questBox().text, [bye]);
   } else if (step === 3) {
-    ui.showDialog("Baker", "Is that wood? Lovely. " + logsTotal() + " logs!", [
+    ui.showDialog("Baker", "Is that wood? Lovely. " + logsAvailable() + " logs!", [
       { label: "Hand them over", main: true, run: function () {
-        // Take from the backpack first, then the wagon.
-        let need = LOGS_WANTED - take("log", LOGS_WANTED);
-        save.wagon -= need;
+        if (logsAvailable() < LOGS_WANTED) { ui.toast("Bring the logs here (a wagon outside counts)."); return; }
+        takeLogs(LOGS_WANTED);
         give("sapling");
         give("bread");
         setStep(4);
@@ -191,23 +320,6 @@ function bakery() {
   } else {
     ui.showDialog("Baker", "The oven's going again. Have some bread, it's on the house.", [
       { label: "Take bread", main: true, run: function () { if (give("bread")) ui.toast("Got bread"); ui.hideDialog(); } },
-      bye,
-    ]);
-  }
-}
-
-
-/* ===== The bike rack ===== */
-function rackDialog() {
-  if (you.mode === "bike") {
-    const actions = [{ label: "Return the bike", run: function () { setMode("walk"); setRackBikes(3); ui.hideDialog(); } }];
-    if (you.wagon) actions.unshift({ label: "Unhook the wagon", run: function () { setWagon(false); ui.hideDialog(); } });
-    else actions.unshift({ label: "Hook on a wagon", main: true, run: function () { setWagon(true); ui.toast("Wagon on. Logs go in it first."); ui.hideDialog(); } });
-    actions.push(bye);
-    ui.showDialog("Bike rack", "Wagon: " + save.wagon + " / " + WAGON_SLOTS + " logs.", actions);
-  } else {
-    ui.showDialog("Bike rack", "Free bikes to borrow. Faster than the board on roads, and fine on grass.", [
-      { label: "Borrow a bike", main: true, run: function () { setMode("bike"); setRackBikes(2); ui.hideDialog(); } },
       bye,
     ]);
   }

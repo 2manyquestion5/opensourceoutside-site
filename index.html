@@ -42,7 +42,8 @@
       <h1 class="title">Open Source<br>Outside</h1>
       <p>Open tools, open data and your own servers, for public space and the people who use it.</p>
       <p class="hint">Click to walk, and to use things. Drag to turn the camera. Or WASD, Q / E, Shift to run.
-        Space to jump: a kickflip on the board, a tailwhip on a bike. B for your board, K for skills, M for the map.</p>
+        F to get on bikes, people and animals (and off again), and to pick things up.
+        Space to jump: a kickflip on the board, a tailwhip on a bike. B for your board, C to build, K for skills, M for the map.</p>
       <button type="button" class="button button-main" id="start-button">Start</button>
       <p class="hint" id="loading" hidden>Loading the world…</p>
       <noscript><p>The world needs JavaScript to run.</p></noscript>
@@ -58,6 +59,7 @@
     </div>
     <div class="hud-buttons">
       <button type="button" class="button" id="board-button" aria-pressed="false">Board <kbd>B</kbd></button>
+      <button type="button" class="button" id="build-button">Build <kbd>C</kbd></button>
       <button type="button" class="button" id="skills-button">Skills <kbd>K</kbd></button>
       <button type="button" class="button" id="map-button">Map <kbd>M</kbd></button>
       <button type="button" class="button icon-button" id="theme-button" aria-label="Switch to day">
@@ -76,6 +78,17 @@
     <p class="energy-label">Run energy</p>
     <div class="energy"><span id="energy-fill"></span></div>
   </section>
+
+  <!-- ===== BUILD MENU (C): what you can build from logs. js/build.js fills the list. ===== -->
+  <section class="box build-box" id="build-screen" hidden>
+    <h2 class="map-title">Build</h2>
+    <p class="hint" id="build-logs"></p>
+    <div class="build-list" id="build-list"></div>
+    <p class="hint">R turns it. Click to place. Esc cancels.</p>
+  </section>
+
+  <!-- What F does right now ("F: Ride the horse"). -->
+  <p class="prompt" id="prompt" hidden></p>
 
   <!-- "+25 Woodcutting" popups float up from here. -->
   <div class="xp-popups" id="xp-popups" aria-live="polite"></div>
