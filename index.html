@@ -4,7 +4,7 @@
 
   The 3D world is drawn by game.js on the <canvas>. Everything you read or click
   (start screen, dialog box, buttons, map screen) is plain HTML on top of it, so it stays sharp
-  and works with screen readers. game.js shows and hides these pieces.
+  and works with screen readers. js/ui.js shows and hides these pieces.
 
   Names: tags and attributes (<canvas>, <dialog>, class, id, hidden, aria-*) are HTML itself.
   Values in class="..." and id="..." are our own names, used again in style.css and game.js.
@@ -41,7 +41,8 @@
     <div class="box start-box">
       <h1 class="title">Open Source<br>Outside</h1>
       <p>Open tools, open data and your own servers, for public space and the people who use it.</p>
-      <p class="hint">Click or tap to walk. Drag to turn the camera. Or use WASD and Q / E. Space to jump: on the board, that's a kickflip.</p>
+      <p class="hint">Click to walk, and to use things. Drag to turn the camera. Or WASD, Q / E, Shift to run.
+        Space to jump: a kickflip on the board, a tailwhip on a bike. B for your board, K for skills, M for the map.</p>
       <button type="button" class="button button-main" id="start-button">Start</button>
       <p class="hint" id="loading" hidden>Loading the world…</p>
       <noscript><p>The world needs JavaScript to run.</p></noscript>
@@ -51,12 +52,13 @@
   <!-- ===== HUD: what you're doing, and your tally ===== -->
   <header class="hud hud-top" hidden>
     <div class="box task">
-      <p class="task-title">Look around</p>
-      <p class="task-text">Find something worn. Fix it, then put it on your map.</p>
-      <p class="tally"><span id="tally-fixed">0</span> fixed, <span id="tally-mapped">0</span> on your map</p>
+      <p class="task-title" id="quest-title">Look around</p>
+      <p class="task-text" id="quest-text"></p>
+      <p class="tally" id="tally"></p>
     </div>
     <div class="hud-buttons">
       <button type="button" class="button" id="board-button" aria-pressed="false">Board <kbd>B</kbd></button>
+      <button type="button" class="button" id="skills-button">Skills <kbd>K</kbd></button>
       <button type="button" class="button" id="map-button">Map <kbd>M</kbd></button>
       <button type="button" class="button icon-button" id="theme-button" aria-label="Switch to day">
         <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
@@ -65,6 +67,30 @@
       </button>
     </div>
   </header>
+
+  <!-- ===== BACKPACK (bottom right): 28 slots, the wagon, run energy. ui.js fills the slots. ===== -->
+  <section class="box backpack" id="backpack" hidden aria-label="Backpack">
+    <p class="backpack-title">Backpack</p>
+    <div class="slots" id="slots"></div>
+    <p class="wagon-line" id="wagon-line" hidden></p>
+    <p class="energy-label">Run energy</p>
+    <div class="energy"><span id="energy-fill"></span></div>
+  </section>
+
+  <!-- "+25 Woodcutting" popups float up from here. -->
+  <div class="xp-popups" id="xp-popups" aria-live="polite"></div>
+
+  <!-- ===== SKILLS SCREEN (K) ===== -->
+  <section class="screen" id="skills-screen" hidden>
+    <div class="box skills-box">
+      <h2 class="map-title">Skills</h2>
+      <p class="hint">You get better at what you do. Levels make you faster, stronger, quicker.</p>
+      <ul class="skills-list" id="skills-list"></ul>
+      <div class="dialog-actions">
+        <button type="button" class="button" id="close-skills">Close <kbd>K</kbd></button>
+      </div>
+    </div>
+  </section>
 
   <!-- ===== DIALOG BOX (bottom middle) =====
        Used for people talking and for things you can act on.
