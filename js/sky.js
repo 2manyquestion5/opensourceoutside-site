@@ -356,8 +356,8 @@ function buildScenicRiders() {
 export function buildSky() {
   buildRings();
   buildScenicRiders();
-  // Two pairs of pigeons on the square, so there's always one to try close to where you start.
-  [[15, 15], [16.5, 14], [-15, -14], [-14, -16]].forEach(function (p, n) {
+  // Two pairs of pigeons on the square (opposite corners), so there's always one to try near the start.
+  [[22, 21], [23.5, 20], [-22, -21], [-21, -22.5]].forEach(function (p, n) {
     const x = TOWN.x + p[0], z = TOWN.z + p[1];
     if (blocked(x, z, 0.8)) return;
     const f = addFlyer("pigeon", "t:" + n, x, z, "#8f97aa");

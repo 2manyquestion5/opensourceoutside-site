@@ -71,4 +71,6 @@ export const UNLOCKS = {
   mining:      [[1, "Stone"], [5, "Copper"], [15, "Iron"]],
   fishing:     [[1, "Small fish"], [10, "Trout"], [20, "Pike"]],
   firemaking:  [[1, "Campfires: burn logs, cook fish"], [5, "Rare logs burn for more XP (always)"], [10, "Fish cooks without burning"]],
+  flying:      [[1, "Balloons, planes, blimps and pigeons"], [5, "Climb faster"], [10, "Fly faster"], [20, "Sink slower: glide further"]],
+  animals:     [[1, "Ride horses, cows, sheep, dogs and people"], [5, "A bit faster on animals"], [10, "Animals jump higher"], [20, "Faster still"]],
 };

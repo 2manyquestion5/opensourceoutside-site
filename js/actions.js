@@ -434,7 +434,56 @@ function fitPart(thing) {
 
 
 /* ===== Shopkeepers ===== */
+/* ===== The market square: what the shops and stalls say =====
+   id → [name over the dialog, what they say]. The ids are the `kind` of each shop in city.js and
+   "stall:..." for the market stalls. The tool shop, bike shop and bakery have their own code below. */
+const SHOP_TALK = {
+  cafe:    ["Cafe", "Coffee's on. Take a seat by the fountain. The crew's been fixing that bench for as long as I've been open."],
+  flowers: ["Florist", "Fresh this morning. The park could always do with more green: plant a tree and I'll bring some bulbs."],
+  books:   ["Bookshop", "Field guides, maps, manuals. Mostly manuals. The best ones you can read for free if you know where to look."],
+  cheese:  ["Cheese shop", "Young cheese, old cheese. Try the one that smells worst: that's the good one."],
+  grocer:  ["Grocer", "Apples, onions, whatever the farms sent. Fish is on the market, east side of the square."],
+  "stall:honey":  ["Honey stall", "Honey from hives out by the meadows. The bees fixed more than the crew did this year."],
+  "stall:fish":   ["Fish stall", "Caught this morning. If you've got a pole, the good spots are along the shore outside town."],
+  "stall:apples": ["Apple stall", "Crisp ones and soft ones. Don't squeeze them, just ask."],
+  "stall:crafts": ["Crafts", "Everything here was made by hand, from things somebody else was about to throw away."],
+  "stall:eggs":   ["Egg stall", "Free range, as far as the hens are concerned. They go where they like."],
+  "stall:spices": ["Spice stall", "Smell that? That's four countries in one jar."],
+  "stall:tea":    ["Tea stall", "Green, black, and one I won't name. Take your time."],
+  "stall:second": ["Second-hand stall", "Boards, bikes parts, boots. Nothing here is broken, only between owners."],
+};
+
+/* ===== Open Source Outside: the shop and workshop (city.js builds it) =====
+   Edit the words here. Each entry is [title, text]. The person at the counter has a menu; the
+   bench, the map table and the server rack each have their own page. */
+const OSO_TEXT = {
+  oso: ["Open Source Outside", "Welcome in. Open tools, open data and your own servers, for public space and the people who use it. Have a look round the workshop: the bench, the map table and the server rack each have a story."],
+  about: ["About us", "We work with maps, public space and the open-source tools around them. It's early days, so this shop is part workshop, part notice board. Everything in here is open: look, borrow, copy, make it better."],
+  "oso-tools": ["The workbench: open tools", "Open tools are tools you're allowed to look inside, change and share. Maps, data and software are made with them, and you don't need anyone's permission to use them or to fix them."],
+  "oso-data": ["The map table: open data", "Spatial data in open formats, like GeoJSON, that tools such as QGIS can read. The map in this game saves that way too: press M, then Save my map. It's your data, and you can take it with you."],
+  "oso-servers": ["The server rack: your own servers", "Running your tools on machines you control, instead of renting a corner of someone else's. What you build then stays yours. This whole game is just plain files, with no account and no tracking: your progress lives in your own browser."],
+  find: ["Find us", "The website is opensourceoutside.org. Come back any time: the workshop door is always open."],
+};
+
+function ossDialog(id) {
+  const t = OSO_TEXT[id];
+  if (id === "oso") {
+    ui.showDialog(t[0], t[1], [
+      { label: "About us", main: true, run: function () { ossDialog("about"); } },
+      { label: "Open tools", run: function () { ossDialog("oso-tools"); } },
+      { label: "Open data", run: function () { ossDialog("oso-data"); } },
+      { label: "Your own servers", run: function () { ossDialog("oso-servers"); } },
+      { label: "Find us", run: function () { ossDialog("find"); } },
+      bye,
+    ]);
+  } else {
+    ui.showDialog(t[0], t[1], [{ label: "Back", main: true, run: function () { ossDialog("oso"); } }, bye]);
+  }
+}
+
 function shopkeeper(shop) {
+  if (OSO_TEXT[shop]) { ossDialog(shop); return; }
+  if (SHOP_TALK[shop]) { ui.showDialog(SHOP_TALK[shop][0], SHOP_TALK[shop][1], [bye]); return; }
   if (shop === "tools") {
     const actions = [];
     if (!has("axe")) actions.push({ label: "Take an axe", main: true, run: function () { if (give("axe")) ui.toast("Got an axe"); shopkeeper("tools"); } });

@@ -15,9 +15,9 @@
 export const SEED = 2026;
 export const WATER_LEVEL = 0;
 export const ROAD_HALF_WIDTH = 2.2;
-export const TOWN = { x: 0, z: -14, radius: 66, height: 1.2 };   // radius: how far the flat city ground goes
-export const CITY_RADIUS = 64;      // houses are built up to this far from the town centre
-export const SQUARE_HALF = 20;      // the paved square around the centre is 40 × 40
+export const TOWN = { x: 0, z: -14, radius: 76, height: 1.2 };   // radius: how far the flat city ground goes
+export const CITY_RADIUS = 74;      // houses are built up to this far from the town centre
+export const SQUARE_HALF = 32;      // the paved market square around the centre is 64 × 64
 
 // Is (x, z) in the city? Used for brick roads, denser streets, no wild trees.
 export function inCity(x, z) { return Math.hypot(x - TOWN.x, z - TOWN.z) < CITY_RADIUS + 6; }

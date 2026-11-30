@@ -1,9 +1,12 @@
 /*
   city.js: the old city centre around the start.
 
-    The square      40 × 40 of pale brick around the crossing, with a fountain.
-    Shops           a bakery, a tool shop and a bike shop. Walk in through the door: the roof and
-                    the front wall disappear so you can see inside (like RuneScape).
+    The square      a 64 × 64 market square of pale brick around the crossing, with a fountain.
+    Shops           a bakery, a tool shop and a bike shop round the middle, and along the north and
+                    south edges a cafe, a florist, a bookshop, a cheese shop, a grocer and the Open
+                    Source Outside shop and workshop. Walk in through the door: the roof and the
+                    front wall disappear so you can see inside (like RuneScape).
+    Market stalls   eight stalls with striped awnings down the east and west sides of the square.
     Row houses      narrow, tall houses with pointed gables, built along every street in the city.
                     All of them together are ONE mesh (see Batch in shapes.js), so it stays fast.
     The park        grass, trees and benches west of the square. Plant your quest tree here.
@@ -15,7 +18,7 @@
 */
 
 import * as THREE from "../vendor/three.module.js";
-import { TOWN, CITY_RADIUS, SQUARE_HALF, ROAD_HALF_WIDTH, hash, roadCell, roadQuery, heightAt } from "./land.js";
+import { TOWN, CITY_RADIUS, SQUARE_HALF, ROAD_HALF_WIDTH, hash, roadCell, roadQuery, railQuery, heightAt } from "./land.js";
 import {
   part, BOX, buildPerson, buildBike, buildTree, buildItem, swing, brickTexture,
   Batch, gableGeometry, windowGlass,
@@ -29,21 +32,22 @@ const H = TOWN.height;
 function L(x, z) { return { x: TOWN.x + x, z: TOWN.z + z }; }
 
 export const shops = [];     // { kind, name, x, z, w, d, hide: [things to hide when you're inside] }
-export const park = { x: L(-32, 12).x, z: L(-32, 12).z, r: 9 };
+export const park = { x: L(-47, 12).x, z: L(-47, 12).z, r: 9 };   // just west of the (bigger) square
 
 // Text on a small canvas, used as a texture for shop signs.
-function signTexture(text, bg) {
+function signTexture(text, bg, wide) {
   const c = document.createElement("canvas");
-  c.width = 256;
+  const w = wide ? 640 : 256;   // a wide sign is for long names like OPEN SOURCE OUTSIDE
+  c.width = w;
   c.height = 64;
   const g = c.getContext("2d");
   g.fillStyle = bg;
-  g.fillRect(0, 0, 256, 64);
+  g.fillRect(0, 0, w, 64);
   g.fillStyle = "#f8f0dc";
   g.font = "bold 30px Overpass, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, 128, 34);
+  g.fillText(text, w / 2, 34);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -102,7 +106,7 @@ function buildShop(o) {
   shop.add(front);
 
   // The sign over the door, and the counter with the shopkeeper behind it.
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: signTexture(o.name, o.signColour) }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(o.wideSign ? 6.5 : 2.6, 0.65), new THREE.MeshBasicMaterial({ map: signTexture(o.name, o.signColour, o.wideSign) }));
   sign.position.set(0, 3.4, d / 2 + 0.2);
   shop.add(sign);
   shop.add(part(BOX(w * 0.6, 1, 0.6), "#7a5634", 0, 0.5, -d / 2 + 1.8));
@@ -153,9 +157,10 @@ function buildStreetLife() {
     const c = L(3.5, 8.5);
     addBoard({ id: "board:start", x: c.x, z: c.z }, scene);
   }
-  [[-6, -8], [8, 4], [-14, 8], [14, -8], [-4, 17], [4, -18], [-30, 8], [-34, 16], [0, 30], [30, -14], [-28, -14], [-10, -6]]
+  [[-6, -8], [8, 4], [-14, 8], [14, -8], [-4, 17], [4, -18], [-30, 8], [-40, 16], [0, 36], [36, -14], [-36, -14], [-10, -6],
+    [20, -8], [-20, 0], [0, -17], [0, 22], [20, 20], [-20, -20], [22, 0], [-22, 6]]
     .forEach(function (p) { const c = L(p[0], p[1]); spawnCreature("person", c.x, c.z, scene); });
-  const d = L(-30, 14);
+  const d = L(-42, 14);
   spawnCreature("dog", d.x, d.z, scene);
 }
 
@@ -207,6 +212,7 @@ function buildHouses() {
         if (Math.hypot(x - park.x, z - park.z) < park.r + 1.5) return false;
         if (Math.hypot(lx, lz) > CITY_RADIUS) return false;
         if (roadQuery(x, z).dist < ROAD_HALF_WIDTH + 1.2) return false;
+        if (railQuery(x, z).dist < 9) return false;   // the city is bigger now and reaches the railway
         const key = Math.floor(x) + "," + Math.floor(z);
         if (taken.has(key)) return false;
         cells.push(key);
@@ -342,6 +348,112 @@ function updateCrew(dt, time) {
 }
 
 
+/* ===== Market stalls =====
+   A table, four poles, and a striped awning in two colours, with the stallholder behind it. Built
+   facing +z and then turned (`rot`) to face the middle of the square. Click the stallholder to
+   talk (what they say is in actions.js, under their id). */
+function buildStall(o) {
+  const c = L(o.lx, o.lz);
+  const g = new THREE.Group();
+  g.add(part(BOX(3, 0.9, 1.2), "#8a6a4a", 0, 0.45, 0));                                   // the table
+  [[-1.45, -0.85], [1.45, -0.85], [-1.45, 0.85], [1.45, 0.85]].forEach(function (p) {
+    g.add(part(BOX(0.1, 2.6, 0.1), "#5a4630", p[0], 1.3, p[1]));                            // poles
+  });
+  for (let i = 0; i < 6; i++) {                                                             // the awning: stripes, sloping to the front
+    const stripe = part(BOX(0.5, 0.08, 2.3), o.awning[i % 2], -1.25 + i * 0.5, 2.7, 0);
+    stripe.rotation.x = 0.12;
+    g.add(stripe);
+  }
+  o.goods.forEach(function (colour, i) {                                                    // things for sale, in a row on the table
+    g.add(part(BOX(0.4, 0.25, 0.35), colour, -1.1 + i * 0.55, 1.03, 0.1));
+  });
+  const keeper = buildPerson(o.keeper);
+  keeper.group.position.set(0, 0, -0.95);
+  keeper.group.traverse(function (m) { m.userData.thing = { kind: "npc", id: o.id }; });
+  g.add(keeper.group);
+  clickables.add(keeper.group);
+  g.position.set(c.x, H, c.z);
+  g.rotation.y = o.rot;
+  scene.add(g);
+  addSolid(c.x, c.z, 3.2, 1.4, o.rot);                                                      // the table: you walk round it
+  shops.push({ kind: o.id, name: o.name, x: c.x, z: c.z, w: 0, d: 0, front: { visible: true }, keeper: keeper, stall: true });
+}
+
+// Four stalls down each side of the square: the east side faces west, the west side faces east.
+// (Turning a group by θ points its front, +z, at (sin θ, cos θ).)
+function buildMarket() {
+  const looks = [
+    { body: "#c8503a", legs: "#2b2440", cap: "#f0ece4" }, { body: "#4a9a5a", legs: "#3a3440", cap: "#e0c070", skin: "#a8724c" },
+    { body: "#3f68b0", legs: "#5a4a50", cap: "#f5dd86" }, { body: "#8a6a8a", legs: "#2b2440", cap: "#4a4a5a", skin: "#6a4a32" },
+  ];
+  [
+    ["honey",  "Honey",  27, -15, -Math.PI / 2, ["#f5c542", "#f0ece4"], ["#e0a020", "#e8b030", "#f5c542", "#e0a020"]],
+    ["fish",   "Fish",   27, -5,  -Math.PI / 2, ["#3f68b0", "#f0ece4"], ["#b8bcc8", "#9aa4b8", "#b8bcc8", "#8a94a8"]],
+    ["apples", "Apples", 27, 5,   -Math.PI / 2, ["#c8503a", "#f0ece4"], ["#c8503a", "#d85a40", "#7aa84a", "#c8503a"]],
+    ["crafts", "Crafts", 27, 15,  -Math.PI / 2, ["#8a6a8a", "#f5dd86"], ["#8a6a4a", "#c89a74", "#5a7a6a", "#a8c0c8"]],
+    ["eggs",   "Eggs",   -27, -15, Math.PI / 2, ["#4a9a5a", "#f0ece4"], ["#f0e8d0", "#e8dcc0", "#f0e8d0", "#c8a878"]],
+    ["spices", "Spices", -27, -5,  Math.PI / 2, ["#e0503a", "#f5dd86"], ["#c8503a", "#e0a020", "#8a4030", "#5a7a2a"]],
+    ["tea",    "Tea",    -27, 5,   Math.PI / 2, ["#5a7a6a", "#f0ece4"], ["#5a7a6a", "#8a4030", "#c8b890", "#3a5a4a"]],
+    ["second", "Second-hand", -27, 15, Math.PI / 2, ["#3a3440", "#e0c070"], ["#8a6a8a", "#a8c0c8", "#c8503a", "#e0c070"]],
+  ].forEach(function (st, i) {
+    buildStall({ id: "stall:" + st[0], name: st[1], lx: st[2], lz: st[3], rot: st[4], awning: st[5], goods: st[6], keeper: looks[i % looks.length] });
+  });
+}
+
+
+/* ===== Open Source Outside: the shop and workshop =====
+   The big building on the north side of the square. Inside: the counter, a workbench with tools
+   (open tools), a map table (open data) and a little server rack (your own servers). Click the
+   person at the counter, the bench, the map table or the rack to find out about each. What they
+   say is in actions.js, under the ids "oso", "oso-tools", "oso-data" and "oso-servers". */
+function ossInterior(shop, w, d) {
+  function info(group, id) {   // make a prop clickable: it opens the dialog for `id`
+    group.traverse(function (m) { m.userData.thing = { kind: "npc", id: id }; });
+    shop.add(group);
+    clickables.add(group);
+  }
+  // Shelves of boxes on the back wall, in the brand's purple and yellow.
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 7; i++) {
+      shop.add(part(BOX(0.7, 0.5, 0.4), (i + row) % 2 ? "#5a3fa0" : "#f5dd86", -5.2 + i * 1.7, 1.4 + row * 0.9, -d / 2 + 0.45));
+    }
+  }
+  // The workbench in the back left corner, with tools hung above it.
+  const bench = new THREE.Group();
+  bench.add(part(BOX(4, 0.9, 1.2), "#7a5634", 0, 0.45, 0));
+  bench.add(part(BOX(4.1, 0.1, 1.3), "#a8743a", 0, 0.95, 0));
+  [-1.4, -0.6, 0.2, 1.0, 1.6].forEach(function (x, i) {
+    bench.add(part(BOX(0.08, 0.9, 0.08), "#8a6a4a", x, 1.7, -0.55));
+    bench.add(part(BOX(0.35, 0.18, 0.06), i % 2 ? "#b8bcc8" : "#c8503a", x, 2.2, -0.55));
+  });
+  bench.position.set(-w / 2 + 1.0, 0, 1.5);
+  bench.rotation.y = Math.PI / 2;    // along the left wall, with the tools on the wall side
+  info(bench, "oso-tools");
+  // The map table in the middle: a green map with a river and roads on it.
+  const table = new THREE.Group();
+  table.add(part(BOX(3.6, 0.9, 2.2), "#6a5a8a", 0, 0.45, 0));
+  table.add(part(BOX(3.4, 0.06, 2), "#5f9a48", 0, 0.93, 0));
+  table.add(part(BOX(3.4, 0.07, 0.35), "#2f5d84", 0, 0.95, 0.3));
+  table.add(part(BOX(0.3, 0.08, 2), "#3a3150", -0.8, 0.96, 0));
+  table.add(part(BOX(3.4, 0.08, 0.25), "#3a3150", 0, 0.96, -0.5));
+  table.add(part(BOX(0.25, 0.3, 0.25), "#e0503a", 0.9, 1.1, -0.2));   // a pin
+  table.position.set(-1.5, 0, 1.4);
+  info(table, "oso-data");
+  // The server rack against the right wall: stacked boxes with little green lights.
+  const rack = new THREE.Group();
+  rack.add(part(BOX(1.1, 2.2, 0.9), "#2a2340", 0, 1.1, 0));
+  for (let i = 0; i < 5; i++) {
+    rack.add(part(BOX(0.9, 0.3, 0.05), "#3a3150", 0, 0.35 + i * 0.4, 0.46));
+    rack.add(part(BOX(0.1, 0.1, 0.05), i % 2 ? "#58d68d" : "#f5dd86", 0.3, 0.35 + i * 0.4, 0.5));
+  }
+  rack.position.set(w / 2 - 1.4, 0, 1.5);
+  rack.rotation.y = -Math.PI / 2;
+  info(rack, "oso-servers");
+  // A small notice board by the door.
+  shop.add(part(BOX(1.6, 1.2, 0.08), "#f0ece4", w / 2 - 1.4, 1.6, d / 2 - 0.3));
+}
+
+
 /* ===== Build it all, and update it every frame ===== */
 export function buildCity() {
   buildSquare();
@@ -378,6 +490,39 @@ export function buildCity() {
       shop.add(bike);
     },
   });
+  // --- The Open Source Outside shop, in the middle of the north side (door facing the square) ---
+  buildShop({
+    kind: "oso", name: "OPEN SOURCE OUTSIDE", wideSign: true, lx: 0, lz: -26, w: 16, d: 10, facing: "south",
+    wall: "#6a5a8a", roof: "#3a2f5a", signColour: "#5a3fa0",
+    keeper: { body: "#f5dd86", legs: "#3f3a6a", cap: "#b893f3" },
+    extras: ossInterior,
+  });
+  // The bench, map table and rack inside are solid too, so you walk round them. Each is
+  // [x, z, width, depth] from the shop's middle (the shop faces south, so nothing is turned). The
+  // shop is 16 wide and 10 deep, which is where the numbers come from (see ossInterior).
+  [[-7, 1.5, 1.2, 4], [-1.5, 1.4, 3.6, 2.2], [6.6, 1.5, 0.9, 1.1]].forEach(function (b) {
+    const c = L(b[0], -26 + b[1]);
+    addSolid(c.x, c.z, b[2], b[3], 0);
+  });
+  // --- Other shops round the square: north row facing south, south row facing north ---
+  [
+    ["cafe",    "CAFE",    -20, -27, "south", "#c89a74", "#5a3a2a", "#6a4a32", { body: "#8a4030", legs: "#2b2440", cap: "#f0ece4" }, ["#f0ece4", "#8a4030", "#f0ece4"]],
+    ["flowers", "FLOWERS", 20,  -27, "south", "#c8a0a0", "#4a4a5a", "#8a4a6a", { body: "#4a9a5a", legs: "#3a3440", cap: "#e0c8a0", skin: "#c89a74" }, ["#e0503a", "#f5dd86", "#c878d8"]],
+    ["books",   "BOOKS",   -22, 27,  "north", "#8a6a8a", "#3a3440", "#5a3fa0", { body: "#3f68b0", legs: "#2b2440", cap: "#3a3440" }, ["#5a3fa0", "#c8503a", "#3f68b0"]],
+    ["cheese",  "CHEESE",  0,   27,  "north", "#e0c070", "#8a4030", "#c89a20", { body: "#f0ece4", legs: "#5a4a50", cap: "#e0c070", skin: "#a8724c" }, ["#f5c542", "#e8b030", "#f5c542"]],
+    ["grocer",  "GROCER",  22,  27,  "north", "#a8c8a0", "#3a5a3a", "#3f6a3a", { body: "#c8503a", legs: "#3f3a6a", cap: "#4a9a5a" }, ["#c8503a", "#7aa84a", "#e0a020"]],
+  ].forEach(function (sp) {
+    buildShop({
+      kind: sp[0], name: sp[1], lx: sp[2], lz: sp[3], w: 8, d: 6, facing: sp[4],
+      wall: sp[5], roof: sp[6], signColour: sp[7], keeper: sp[8],
+      extras: function (shop, w, d) {
+        // Goods on the counter: three little boxes, and a shelf along the back wall.
+        sp[9].forEach(function (colour, i) { shop.add(part(BOX(0.5, 0.3, 0.35), colour, -0.8 + i * 0.8, 1.15, -d / 2 + 1.8)); });
+        for (let i = 0; i < 5; i++) shop.add(part(BOX(0.7, 0.4, 0.3), sp[9][i % 3], -w / 2 + 1.2 + i * 1.3, 1.8, -d / 2 + 0.4));
+      },
+    });
+  });
+  buildMarket();
   buildSkateSpots();
   buildStreetLife();
   buildPark();

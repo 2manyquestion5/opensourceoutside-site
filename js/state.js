@@ -35,7 +35,7 @@ function loadSave() {
     fixed: [], mapped: [], explored: [], cut: [], planted: [],
     inv: new Array(BACKPACK_SLOTS).fill(null),
     wagons: [], built: [], bikes: {}, taken: [], nextId: 1, boardParts: [], fires: [],
-    xp: { skating: 0, biking: 0, running: 0, woodcutting: 0, planting: 0, fixing: 0, mining: 0, fishing: 0, firemaking: 0 },
+    xp: { skating: 0, biking: 0, running: 0, woodcutting: 0, planting: 0, fixing: 0, mining: 0, fishing: 0, firemaking: 0, flying: 0, animals: 0 },
     quest: 0,
   };
   try {
@@ -98,6 +98,8 @@ export const SKILLS = {
   mining: "Mining",
   fishing: "Fishing",
   firemaking: "Firemaking",
+  flying: "Flying",
+  animals: "Animals",
 };
 
 export function xpForLevel(level) { return Math.round(40 * Math.pow(level - 1, 2)); }
