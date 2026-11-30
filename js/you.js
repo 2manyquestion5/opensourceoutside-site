@@ -534,6 +534,7 @@ function animate(time, speed, turn) {
     swing(p, time, 0, 0);
     p.armL.rotation.x = -0.9;
     p.armR.rotation.x = -0.9;
+    if (m.kind === "pigeon") { p.legL.rotation.x = -1.3; p.legR.rotation.x = -1.3; }   // sitting astride its back
     if (m.kind === "plane") m.thing.group.rotation.z = you.roll !== null ? you.roll * Math.PI * 2 : 0;   // the barrel roll
   } else if (m && m.kind === "bike") {
     swing(p, time, speed > 0.5 && you.air === 0 ? 0.7 : 0, speed * 1.5);

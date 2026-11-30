@@ -9,8 +9,14 @@
     Rings          eight gold rings in the air round town. Fly through one to turn it green.
     Riders         people on bikes and skateboards going round the town square (scenery only).
     Birds          a little flock circling high over town (scenery only).
+    Pigeons        big friendly pigeons, in flocks of two or three: on the town square and in lots of
+                   cells. They're flyers too: get on, flap up with Space, glide down with Shift.
+    Beacons        a light pillar over every plane and balloon you can get in (a small floating gem
+                   over a pigeon), so they're easy to spot from far away.
+    Near town       two balloons and two planes are always parked just outside the city, so there
+                   is something to fly close to where you start.
 
-  Flyers (balloons and planes) are riding things: F or click to get in. Space climbs, Shift comes
+  Flyers (balloons, planes and pigeons) are riding things: F or click to get in. Space climbs, Shift comes
   down, Z does a barrel roll in a plane, and F in the air bails you out under a parachute. The riding
   itself is in you.js, and the numbers are in creatures.js (MOUNTS).
 
@@ -19,16 +25,17 @@
 */
 
 import * as THREE from "../vendor/three.module.js";
-import { WATER_LEVEL, TOWN, CELL, OX, OZ, airportAt, flatAreaNear, inCity, mountainMask, hash, heightAt, roadQuery, railQuery } from "./land.js";
+import { WATER_LEVEL, TOWN, CITY_RADIUS, CELL, OX, OZ, airportAt, flatAreaNear, inCity, mountainMask, hash, heightAt, roadQuery, railQuery } from "./land.js";
 import { part, BOX, buildBike, buildBoard, buildPerson, swing } from "./shapes.js";
-import { scene, clickables } from "./world.js";
+import { scene, clickables, blocked } from "./world.js";
 
-export const flyers = new Map();   // id → { id, kind ("balloon" or "plane"), x, z, heading, group, ridden, alt, ... }
+export const flyers = new Map();   // id → { id, kind ("balloon", "plane" or "pigeon"), x, z, heading, group, ridden, alt, ... }
 const birds = [];                   // { group, left, right }
 const spinners = [];                // functions that take the time and turn a propeller or windsock
 const rings = [];                   // { mesh, x, y, z, passed }
 const scenery = [];                 // functions (time) → void, for the riders on the square
 const grown = new Set();            // the cells that have already had their airstrips and balloons added
+const beacons = [];                  // { f, group, gem, base }: the light pillars (see addBeacon)
 const COLOURS = ["#e0503a", "#f5dd86", "#3f68b0", "#c8503a", "#8a6a8a", "#4a9a5a"];
 let ringsPassed = 0;
 
@@ -74,6 +81,40 @@ function buildWindsock() {
   return g;
 }
 
+// A pigeon, built big enough to ride (about the size of a pony). Nose is +z. The wings, head and
+// beak are kept in userData so the flapping and pecking in addFlyer can move them.
+function buildPigeon() {
+  const g = new THREE.Group();
+  g.add(part(BOX(0.5, 0.45, 0.85), "#8f97aa", 0, 0.62, 0));                                     // body
+  g.add(part(BOX(0.42, 0.3, 0.3), "#4f9c8e", 0, 0.82, 0.42));                                   // shiny green-purple neck
+  g.add(part(BOX(0.3, 0.14, 0.4), "#6a7288", 0, 0.82, -0.05));                                  // darker back band
+  g.add(part(BOX(0.3, 0.06, 0.5), "#5a6070", 0, 0.66, -0.62));                                  // tail
+  const head = new THREE.Group();                                                               // head + beak + eyes move together
+  head.position.set(0, 1.0, 0.62);
+  head.add(part(BOX(0.3, 0.3, 0.32), "#8f97aa", 0, 0, 0));
+  head.add(part(BOX(0.1, 0.07, 0.2), "#e0903a", 0, -0.03, 0.24));                               // beak
+  [-0.1, 0.1].forEach(function (x) {                                                            // googly eyes, like the plane
+    head.add(part(BOX(0.11, 0.11, 0.04), "#ffffff", x, 0.06, 0.15));
+    head.add(part(BOX(0.05, 0.05, 0.04), "#1a1426", x, 0.06, 0.17));
+  });
+  g.add(head);
+  [-0.1, 0.1].forEach(function (x) {                                                            // red feet
+    g.add(part(BOX(0.05, 0.3, 0.05), "#c8503a", x, 0.15, 0.05));
+    g.add(part(BOX(0.12, 0.03, 0.18), "#c8503a", x, 0.015, 0.1));
+  });
+  // Wings swing from the shoulder, so the box is shifted sideways to put its inner edge at the pivot.
+  function wing(side) {
+    const w = part(BOX(0.75, 0.05, 0.55), "#7d869c", 0, 0, 0);
+    w.geometry.translate(side * 0.375, 0, 0);
+    w.position.set(side * 0.25, 0.8, -0.05);
+    g.add(w);
+    return w;
+  }
+  g.userData.parts = { left: wing(-1), right: wing(1), head: head };
+  g.scale.setScalar(1.8);
+  return g;
+}
+
 function buildBird() {
   const g = new THREE.Group();
   g.add(part(BOX(0.25, 0.15, 0.6), "#3a3440", 0, 0, 0));                                        // body
@@ -97,7 +138,7 @@ function buildRider(kind) {
 // Put a flyer in the world. It's in the scene (not a chunk), so it stays put once made.
 // `extra` adds the pilot details for flying NPCs (see updatePilot).
 function addFlyer(kind, id, x, z, colour, extra) {
-  const group = kind === "plane" ? buildPlane(colour) : buildBalloon(colour);
+  const group = kind === "plane" ? buildPlane(colour) : kind === "pigeon" ? buildPigeon() : buildBalloon(colour);
   group.position.set(x, heightAt(x, z), z);
   group.traverse(function (o) { o.userData.thing = { kind: kind, id: id }; });
   scene.add(group);
@@ -105,7 +146,61 @@ function addFlyer(kind, id, x, z, colour, extra) {
   const f = Object.assign({ id: id, kind: kind, x: x, z: z, heading: 0, group: group, ridden: false,
     alt: 0, npc: false, landed: true }, extra || {});
   flyers.set(id, f);
+  if (kind === "pigeon") animatePigeon(f);
+  addBeacon(f);
   return f;
+}
+
+// A pigeon flaps while someone's riding it (or it's falling after a bail-out), and the rest of the
+// time folds its wings and pecks at the ground now and then.
+function animatePigeon(f) {
+  const p = f.group.userData.parts;
+  const phase = f.x * 0.37 + f.z * 0.11;   // so the pigeons in a flock don't all peck together
+  spinners.push(function (t) {
+    if (f.ridden || (f.alt || 0) > 0.6) {
+      const flap = Math.sin(t * 14 + phase) * 0.8;
+      p.left.rotation.z = flap;
+      p.right.rotation.z = -flap;
+      p.head.position.y = 1.0;
+    } else {
+      p.left.rotation.z = 1.2;      // wings folded down the sides
+      p.right.rotation.z = -1.2;
+      const peck = Math.max(0, Math.sin(t * 2.5 + phase));
+      p.head.position.y = 1.0 - peck * 0.25;
+    }
+  });
+}
+
+/* ===== Beacons: how you find a plane or a balloon =====
+   A thin see-through pillar of light over each plane and balloon you could get in right now, with a
+   spinning gem on top. They ignore the fog, so you can see them from far away, over trees and hills.
+   Pigeons get just a small gem. The pillar's colour matches the icon on the minimap and the map. */
+const BEACON_COLOURS = { plane: "#ffffff", balloon: "#ff7a59", pigeon: "#c4b5fd" };
+const beaconMaterials = {};   // one material per kind, shared by every beacon
+function beaconMaterial(kind, see) {
+  const key = kind + see;
+  if (!beaconMaterials[key]) {
+    beaconMaterials[key] = new THREE.MeshBasicMaterial({ color: BEACON_COLOURS[kind], fog: false,
+      transparent: see < 1, opacity: see, depthWrite: see === 1 });
+  }
+  return beaconMaterials[key];
+}
+
+function addBeacon(f) {
+  const tall = f.kind !== "pigeon";
+  const height = tall ? 60 : 3.2;                      // how high the gem floats above the ground
+  const group = new THREE.Group();
+  if (tall) {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, height, 6), beaconMaterial(f.kind, 0.35));
+    pillar.position.y = height / 2;
+    group.add(pillar);
+  }
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(tall ? 0.7 : 0.35), beaconMaterial(f.kind, 1));
+  gem.position.y = height;
+  group.add(gem);
+  group.visible = false;
+  scene.add(group);
+  beacons.push({ f: f, group: group, gem: gem, base: height });
 }
 
 // Can you get in this flyer right now? Not if someone's in it, if a pilot is still flying it,
@@ -122,7 +217,7 @@ function okSpot(x, z) {
 
 // A balloon spot in a cell, or null. Only some cells get one (like the skate parks).
 function balloonSpot(i, j) {
-  if (hash(i * 37 + 5, j * 41 + 13) > 0.22) return null;
+  if (hash(i * 37 + 5, j * 41 + 13) > 0.4) return null;   // 4 cells in 10 (was about 2 in 10)
   const x = OX + (i + 0.5) * CELL + (hash(i * 17 + 3, j * 19) - 0.5) * 20;
   const z = OZ + (j + 0.5) * CELL + (hash(i * 23, j * 29 + 1) - 0.5) * 20;
   return okSpot(x, z) ? { x: x, z: z } : null;
@@ -150,7 +245,27 @@ function buildAirport(site, key) {
   });
 }
 
-// Fill in the airstrips and balloons for the cells around you (about 3 cells each way). Cells are
+// A flock of two or three pigeons round a point. Skips spots in the water or inside solid things.
+function addFlock(key, cx, cz, n) {
+  for (let k = 0; k < n; k++) {
+    const x = cx + (hash(k * 7 + 1, Math.floor(cx)) - 0.5) * 5;
+    const z = cz + (hash(k * 11 + 2, Math.floor(cz)) - 0.5) * 5;
+    if (heightAt(x, z) < WATER_LEVEL + 0.5 || blocked(x, z, 0.8)) continue;
+    const f = addFlyer("pigeon", "g:" + key + ":" + k, x, z, "#8f97aa");
+    f.heading = hash(k * 13, Math.floor(x)) * Math.PI * 2;
+    f.group.rotation.y = f.heading;
+  }
+}
+
+// A flock's spot in a cell, or null. Roughly one cell in three has one.
+function flockSpot(i, j) {
+  if (hash(i * 53 + 7, j * 59 + 11) > 0.33) return null;
+  const x = OX + (i + 0.5) * CELL + (hash(i * 31 + 9, j * 37) - 0.5) * 18;
+  const z = OZ + (j + 0.5) * CELL + (hash(i * 41, j * 43 + 5) - 0.5) * 18;
+  return okSpot(x, z) ? { x: x, z: z } : null;
+}
+
+// Fill in the airstrips, balloons and pigeons for the cells around you (about 3 cells each way). Cells are
 // only ever filled in once.
 export function growSky(px, pz) {
   const ci = Math.floor((px - OX) / CELL), cj = Math.floor((pz - OZ) / CELL);
@@ -174,6 +289,8 @@ export function growSky(px, pz) {
           addFlyer("balloon", "b:" + key, spot.x, spot.z, colour);   // tied down, anyone can get in
         }
       }
+      const flock = flockSpot(i, j);
+      if (flock) addFlock(key, flock.x, flock.z, 2 + Math.floor(hash(i * 3 + 1, j * 5 + 2) * 2));
     }
   }
 }
@@ -205,10 +322,37 @@ function buildScenicRiders() {
   });
 }
 
+// Two balloons and two planes parked just outside the city, in fixed directions, so there's always
+// something to fly close to the start. Each one looks outward from the city edge for the first
+// spot that suits it (dry, off roads and railways), the same test balloons use everywhere else.
+function buildNearTown() {
+  [["balloon", 0.6, "#e0503a"], ["balloon", 3.4, "#3f68b0"], ["plane", 1.9, "#e0503a"], ["plane", 4.6, "#f5dd86"]].forEach(function (w, n) {
+    for (let r = CITY_RADIUS + 12; r < CITY_RADIUS + 120; r += 6) {
+      for (let da = 0; da < 0.8; da += 0.1) {
+        const x = TOWN.x + Math.cos(w[1] + da) * r, z = TOWN.z + Math.sin(w[1] + da) * r;
+        if (!okSpot(x, z)) continue;
+        const f = addFlyer(w[0], "town:" + n, x, z, w[2]);
+        f.heading = w[1];
+        f.group.rotation.y = w[1];
+        return;
+      }
+    }
+  });
+}
+
 // Build the things that are always in the same place round town. Called once from game.js.
 export function buildSky() {
   buildRings();
   buildScenicRiders();
+  buildNearTown();
+  // Two pairs of pigeons on the square, so there's always one to try close to where you start.
+  [[15, 15], [16.5, 14], [-15, -14], [-14, -16]].forEach(function (p, n) {
+    const x = TOWN.x + p[0], z = TOWN.z + p[1];
+    if (blocked(x, z, 0.8)) return;
+    const f = addFlyer("pigeon", "t:" + n, x, z, "#8f97aa");
+    f.heading = n * 1.9;
+    f.group.rotation.y = f.heading;
+  });
   for (let k = 0; k < 6; k++) {
     const bird = buildBird();
     scene.add(bird.group);
@@ -269,6 +413,16 @@ export function updateSky(time, dt, rider) {
       }
     });
   }
+
+  // Beacons: shown over anything you could get in right now. The gem spins and bobs.
+  beacons.forEach(function (b) {
+    const show = canRide(b.f);
+    b.group.visible = show;
+    if (!show) return;
+    b.group.position.copy(b.f.group.position);
+    b.gem.rotation.y = time * 2;
+    b.gem.position.y = b.base + Math.sin(time * 2 + b.f.x) * 0.3;
+  });
 
   birds.forEach(function (b, k) {
     const a = time * 0.2 + k * 1.05;   // where it is round the circle

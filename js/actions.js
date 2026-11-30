@@ -45,6 +45,11 @@ const CREW_LINES = [
   "Got logs? Press C and build yourself a ramp.",
 ];
 
+// The kinds of flyer, and what each is called in the ride dialog.
+const FLYER_NAMES = { plane: "Little plane", balloon: "Hot air balloon", pigeon: "Pigeon" };
+// What the F hint says next to each kind of flyer.
+const FLYER_HINTS = { plane: "Get in the little plane", balloon: "Get in the hot air balloon", pigeon: "Hop on the pigeon" };
+
 const bye = { label: "Bye", run: function () { ui.hideDialog(); } };
 
 export function interact(thing) {
@@ -54,9 +59,9 @@ export function interact(thing) {
   else if (thing.kind === "crew") ui.showDialog("Crew", CREW_LINES[Math.floor(Math.random() * CREW_LINES.length)], [bye]);
   else if (thing.kind === "creature" && thing.creature) creatureDialog(thing.creature);
   else if (thing.kind === "bike" && bikes.has(thing.id)) rideDialog("Bike", "A bike, free to ride. F gets you on and off.", "bike", bikes.get(thing.id));
-  else if ((thing.kind === "balloon" || thing.kind === "plane") && flyers.has(thing.id) && canRide(flyers.get(thing.id))) {
+  else if (FLYER_NAMES[thing.kind] && flyers.has(thing.id) && canRide(flyers.get(thing.id))) {
     const f = flyers.get(thing.id);
-    rideDialog(thing.kind === "plane" ? "Little plane" : "Hot air balloon", "Want a ride? Space climbs, Shift comes down, and F gets you off once you're back on the ground.", thing.kind, f);
+    rideDialog(FLYER_NAMES[thing.kind], "Want a ride? Space climbs, Shift comes down, and F gets you off once you're back on the ground.", thing.kind, f);
   }
   else if (thing.kind === "board" && boards.has(thing.id)) pickUpBoard(boards.get(thing.id));
   else if (thing.kind === "wagon" && wagons.has(thing.id)) wagonDialog(wagons.get(thing.id));
@@ -82,20 +87,22 @@ function nearby() {
   }
   bikes.forEach(function (b) { if (!you.mount || you.mount.thing !== b) add("bike", b, b.x, b.z, "Ride the bike"); });
   flyers.forEach(function (f) {
-    if (canRide(f)) add(f.kind, f, f.x, f.z, f.kind === "plane" ? "Get in the little plane" : "Get in the hot air balloon");
+    if (canRide(f)) add(f.kind, f, f.x, f.z, FLYER_HINTS[f.kind]);
   });
   creatures.forEach(function (c) { if (!c.ridden) add("creature", c, c.x, c.z, c.kind === "person" ? "Piggyback ride" : "Ride the " + c.kind); });
   boards.forEach(function (b) { add("board", b, b.x, b.z, "Pick up the " + ITEMS[b.item].name.toLowerCase()); });
   wagons.forEach(function (w) { if (you.wagon !== w) add("wagon", w, w.group.position.x, w.group.position.z, you.mount ? "Hook on the wagon" : "Wagon"); });
   // Riding and picking up come first; a wagon only when nothing else is close.
-  const rank = { bike: 0, creature: 0, board: 0, balloon: 0, plane: 0, wagon: 1 };
+  const rank = { bike: 0, creature: 0, board: 0, balloon: 0, plane: 0, pigeon: 0, wagon: 1 };
   return list.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || a.d - b.d; });
 }
 
 // The hint at the bottom: what F would do right now.
 export function fPrompt() {
   if (you.mount) {
-    if (you.mount.stats.fly && you.air > 0.6) return "Space: climb  ·  Shift: come down  ·  Z: barrel roll  ·  F: bail out";
+    if (you.mount.stats.fly && you.air > 0.6) {
+      return "Space: climb  ·  Shift: come down  ·  " + (you.mount.kind === "plane" ? "Z: barrel roll  ·  " : "") + "F: bail out";
+    }
     const w = nearby().find(function (n) { return n.kind === "wagon"; });
     if (w && !you.wagon) return "F: Hook on the wagon";
     return "F: Get off";
@@ -126,7 +133,7 @@ export function pressF() {
   if (!n) { if (has("pole") && waterAhead()) startFishing(); return; }
   if (you.mode === "board") setMode("walk");
   if (n.kind === "bike") mount("bike", n.thing);
-  else if (n.kind === "balloon" || n.kind === "plane") mount(n.kind, n.thing);
+  else if (FLYER_NAMES[n.kind]) mount(n.kind, n.thing);
   else if (n.kind === "creature") mount(n.thing.kind, n.thing);
   else if (n.kind === "board") pickUpBoard(n.thing);
   else if (n.kind === "wagon") wagonDialog(n.thing);
