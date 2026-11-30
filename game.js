@@ -33,7 +33,7 @@ import { interact, updateActions, plant, pressF, fPrompt } from "./js/actions.js
 import { placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/build.js";
 import { ui } from "./js/ui.js";
 import { trainsGroup, updateTrains } from "./js/towns.js";
-import { buildSky, updateSky } from "./js/sky.js";
+import { buildSky, updateSky, growSky } from "./js/sky.js";
 
 
 /* ===== Screen ===== */
@@ -235,6 +235,7 @@ function tick(now) {
   if (here !== lastChunk) {
     lastChunk = here;
     updateChunks(you.x, you.z);
+    growSky(you.x, you.z);
   }
 
   sun.position.set(you.x + 30, 60, you.z + 20);
@@ -252,6 +253,7 @@ buildYou();
 loadYourThings();
 loadPlantedTrees();
 buildSky();
+growSky(you.x, you.z);
 applyTime();
 store();
 updateChunks(you.x, you.z);

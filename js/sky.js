@@ -1,33 +1,35 @@
 /*
-  sky.js: the fun bits in the sky and on the airstrip. Quick and simple, and nothing is saved:
-  everything is either in a fixed place (found the same way every time) or worked out from the clock.
+  sky.js: the fun bits in the sky and on the ground. Nothing is saved: the places come from the
+  map (the same cells always have the same things), and what's flying is worked out from the clock.
 
-    Airstrip     a small, level patch on a mountain (airportSite in land.js): a short runway, two
-                 tiny planes, and a windsock that turns with the wind.
-    Balloons     six hot air balloons tied down in fields you can ride.
-    Planes       the two little planes at the airstrip, which you can fly.
-    Rings        eight gold rings in the air round town. Fly through one to turn it green.
-    Scenery      people flying balloons and planes, and riding bikes and skateboards round the square.
-                 They're just for looking at: you can't ride them.
-    Birds        a little flock circling high over town.
+    Airstrips      some mountain cells (airportAt in land.js) get a small airstrip with two parked
+                   planes, a windsock, and a plane that flies round and lands there.
+    Balloons       some cells get a hot air balloon. Most are flown by a pilot: they take off, circle,
+                   and land near you. Once one is on the ground, anyone can get in.
+    Rings          eight gold rings in the air round town. Fly through one to turn it green.
+    Riders         people on bikes and skateboards going round the town square (scenery only).
+    Birds          a little flock circling high over town (scenery only).
 
-  Balloons and planes are "flyers": F (or click one) to get in. Space climbs, Shift comes down,
-  Z does a barrel roll in a plane, and F in the air bails you out under a parachute. Flyers you
-  bail out of come down by themselves. The riding itself is in you.js and the numbers are in
-  creatures.js (MOUNTS).
+  Flyers (balloons and planes) are riding things: F or click to get in. Space climbs, Shift comes
+  down, Z does a barrel roll in a plane, and F in the air bails you out under a parachute. The riding
+  itself is in you.js, and the numbers are in creatures.js (MOUNTS).
+
+  Build order: buildSky() once at the start (rings, riders, birds), and growSky(x, z) whenever you
+  move to a new chunk, which fills in the airstrips and balloons for the cells around you.
 */
 
 import * as THREE from "../vendor/three.module.js";
-import { WATER_LEVEL, TOWN, airportSite, flatAreaNear, inCity, mountainMask, heightAt, roadQuery, railQuery } from "./land.js";
+import { WATER_LEVEL, TOWN, CELL, OX, OZ, airportAt, flatAreaNear, inCity, mountainMask, hash, heightAt, roadQuery, railQuery } from "./land.js";
 import { part, BOX, buildBike, buildBoard, buildPerson, swing } from "./shapes.js";
 import { scene, clickables } from "./world.js";
 
-export const flyers = new Map();   // id → { id, kind ("balloon" or "plane"), x, z, heading, group, ridden, alt }
+export const flyers = new Map();   // id → { id, kind ("balloon" or "plane"), x, z, heading, group, ridden, alt, ... }
 const birds = [];                   // { group, left, right }
 const spinners = [];                // functions that take the time and turn a propeller or windsock
 const rings = [];                   // { mesh, x, y, z, passed }
-const scenery = [];                 // functions (time) → void, for the people flying and riding
-let port = null;                    // the airstrip, if one was found
+const scenery = [];                 // functions (time) → void, for the riders on the square
+const grown = new Set();            // the cells that have already had their airstrips and balloons added
+const COLOURS = ["#e0503a", "#f5dd86", "#3f68b0", "#c8503a", "#8a6a8a", "#4a9a5a"];
 let ringsPassed = 0;
 
 // A balloon, with its origin on the ground. The basket's floor is at 0, so `seat` in creatures.js
@@ -92,45 +94,88 @@ function buildRider(kind) {
   return { group: g, person: person };
 }
 
-// The airstrip on its mountain: a small apron, a short runway, and two little planes.
-function buildAirport(site) {
+// Put a flyer in the world. It's in the scene (not a chunk), so it stays put once made.
+// `extra` adds the pilot details for flying NPCs (see updatePilot).
+function addFlyer(kind, id, x, z, colour, extra) {
+  const group = kind === "plane" ? buildPlane(colour) : buildBalloon(colour);
+  group.position.set(x, heightAt(x, z), z);
+  group.traverse(function (o) { o.userData.thing = { kind: kind, id: id }; });
+  scene.add(group);
+  clickables.add(group);
+  const f = Object.assign({ id: id, kind: kind, x: x, z: z, heading: 0, group: group, ridden: false,
+    alt: 0, npc: false, landed: true }, extra || {});
+  flyers.set(id, f);
+  return f;
+}
+
+// Can you get in this flyer right now? Not if someone's in it, if a pilot is still flying it,
+// or if it's still falling after someone bailed out.
+export function canRide(f) {
+  return !f.ridden && f.landed !== false && (f.alt || 0) < 0.6;
+}
+
+// A spot is OK for a balloon: dry, a fair height, off roads, railways, airstrips and parks.
+function okSpot(x, z) {
+  return !inCity(x, z) && mountainMask(x, z) < 0.2 && heightAt(x, z) > WATER_LEVEL + 1.5 &&
+    roadQuery(x, z).dist > 8 && railQuery(x, z).dist > 10 && !flatAreaNear(x, z);
+}
+
+// A balloon spot in a cell, or null. Only some cells get one (like the skate parks).
+function balloonSpot(i, j) {
+  if (hash(i * 37 + 5, j * 41 + 13) > 0.22) return null;
+  const x = OX + (i + 0.5) * CELL + (hash(i * 17 + 3, j * 19) - 0.5) * 20;
+  const z = OZ + (j + 0.5) * CELL + (hash(i * 23, j * 29 + 1) - 0.5) * 20;
+  return okSpot(x, z) ? { x: x, z: z } : null;
+}
+
+// The airstrip in a cell: two parked planes, a windsock, and a pilot plane that flies round it.
+function buildAirport(site, key) {
   const y = site.h;
   scene.add(part(BOX(16, 0.1, 16), "#6a6a70", site.x, y + 0.05, site.z));                       // apron
   scene.add(part(BOX(2, 0.12, 14), "#34343c", site.x, y + 0.11, site.z));                       // runway
   [-5, 0, 5].forEach(function (k) {
     scene.add(part(BOX(0.2, 0.14, 1.2), "#f5f0e0", site.x, y + 0.13, site.z + k));              // dashes
   });
-  [[-3, -3, "#e0503a"], [3, 3, "#3f68b0"]].forEach(function (p, n) {
-    const plane = buildPlane(p[2]);
-    plane.position.set(site.x + p[0], y, site.z + p[1]);
-    plane.rotation.y = n === 0 ? 0.3 : -0.6;
-    plane.traverse(function (o) { o.userData.thing = { kind: "plane", id: "plane:" + n }; });
-    scene.add(plane);
-    clickables.add(plane);
-    flyers.set("plane:" + n, { id: "plane:" + n, kind: "plane", x: site.x + p[0], z: site.z + p[1], heading: plane.rotation.y, group: plane, ridden: false, alt: 0 });
+  [[-3, -3, "#e0503a", 0.3], [3, 3, "#3f68b0", -0.6]].forEach(function (p, n) {
+    const f = addFlyer("plane", "p:" + key + ":" + n, site.x + p[0], site.z + p[1], p[2]);
+    f.group.rotation.y = p[3];
+    f.heading = p[3];
   });
   const sock = buildWindsock();
   sock.position.set(site.x + 6, y, site.z + 6);
   scene.add(sock);
+  addFlyer("plane", "n:" + key, site.x, site.z, "#f5dd86", {
+    npc: true, landed: false, hx: site.x, hz: site.z, cruise: 30, orbit: 40,
+    period: 150, speed: 0.12, offset: hash(key.length * 11, 7) * 100,
+  });
 }
 
-// A spot is OK for a balloon: dry, a fair height, off roads, railways, the airstrip and parks.
-function okSpot(x, z) {
-  return !inCity(x, z) && mountainMask(x, z) < 0.2 && heightAt(x, z) > WATER_LEVEL + 1.5 &&
-    roadQuery(x, z).dist > 8 && railQuery(x, z).dist > 10 && !flatAreaNear(x, z);
-}
-
-// Up to `count` OK spots, walking outwards from town, each at least 30 from the others.
-function pickSpots(count, from, to) {
-  const picked = [];
-  for (let r = from; r <= to && picked.length < count; r += 7) {
-    for (let a = 0; a < 6.28 && picked.length < count; a += 0.6) {
-      const x = TOWN.x + Math.cos(a) * r, z = TOWN.z + Math.sin(a) * r;
-      const clear = picked.every(function (p) { return Math.hypot(p.x - x, p.z - z) >= 30; });
-      if (clear && okSpot(x, z)) picked.push({ x: x, z: z });
+// Fill in the airstrips and balloons for the cells around you (about 3 cells each way). Cells are
+// only ever filled in once.
+export function growSky(px, pz) {
+  const ci = Math.floor((px - OX) / CELL), cj = Math.floor((pz - OZ) / CELL);
+  for (let dj = -3; dj <= 3; dj++) {
+    for (let di = -3; di <= 3; di++) {
+      const i = ci + di, j = cj + dj, key = i + "," + j;
+      if (grown.has(key)) continue;
+      grown.add(key);
+      const site = airportAt(i, j);
+      if (site) buildAirport(site, key);
+      const spot = balloonSpot(i, j);
+      if (spot) {
+        const colour = COLOURS[Math.floor(hash(i * 5 + 1, j * 7 + 3) * COLOURS.length)];
+        if (hash(i * 29 + 3, j * 31 + 7) < 0.7) {
+          // Most balloons are flown by a pilot, who lands it near you once it's down.
+          addFlyer("balloon", "b:" + key, spot.x, spot.z, colour, {
+            npc: true, landed: false, hx: spot.x, hz: spot.z, cruise: 26, orbit: 22,
+            period: 110, speed: 0.06, offset: hash(i * 11, j * 13) * 110,
+          });
+        } else {
+          addFlyer("balloon", "b:" + key, spot.x, spot.z, colour);   // tied down, anyone can get in
+        }
+      }
     }
   }
-  return picked;
 }
 
 // Eight rings in a circle round town, in the air. Each one stands across the path of the circle.
@@ -143,35 +188,6 @@ function buildRings() {
     mesh.rotation.y = -a;
     scene.add(mesh);
     rings.push({ mesh: mesh, x: x, y: y, z: z, passed: false });
-  }
-}
-
-// People flying balloons and planes for scenery.
-function buildScenicFlyers() {
-  const colours = ["#c8503a", "#8a6a8a"];
-  colours.forEach(function (colour, k) {
-    const group = buildBalloon(colour);
-    scene.add(group);
-    scenery.push(function (time) {
-      // Each balloon circles round town, rising to fly, then coming down to land, over and over.
-      const a = time * 0.05 + k * 2.5, r = 60 + k * 18;
-      const x = TOWN.x + Math.cos(a) * r, z = TOWN.z + Math.sin(a) * r;
-      const cycle = (time / 60 + k * 0.5) % 1;
-      const lift = Math.max(0, Math.sin(cycle * Math.PI * 2)) * 25;
-      group.position.set(x, heightAt(x, z) + lift, z);
-    });
-  });
-  if (port) {
-    ["#3f68b0", "#f5dd86"].forEach(function (colour, k) {
-      const plane = buildPlane(colour);
-      scene.add(plane);
-      scenery.push(function (time) {
-        // Each plane circles above the airstrip, high up.
-        const a = time * 0.25 + k * Math.PI, r = 45;
-        plane.position.set(port.x + Math.cos(a) * r, port.h + 30 + Math.sin(time + k) * 2, port.z + Math.sin(a) * r);
-        plane.rotation.y = -a;
-      });
-    });
   }
 }
 
@@ -189,31 +205,35 @@ function buildScenicRiders() {
   });
 }
 
-// Build everything. Called once from game.js, after the world is set up.
+// Build the things that are always in the same place round town. Called once from game.js.
 export function buildSky() {
-  port = airportSite();
-  if (port) buildAirport(port);
-
-  const colours = ["#e0503a", "#f5dd86", "#3f68b0", "#c8503a", "#8a6a8a", "#4a9a5a"];
-  pickSpots(colours.length, 50, 140).forEach(function (s, n) {
-    const id = "balloon:" + n;
-    const group = buildBalloon(colours[n]);
-    group.position.set(s.x, heightAt(s.x, s.z), s.z);
-    group.traverse(function (o) { o.userData.thing = { kind: "balloon", id: id }; });
-    scene.add(group);
-    clickables.add(group);
-    flyers.set(id, { id: id, kind: "balloon", x: s.x, z: s.z, heading: 0, group: group, ridden: false, alt: 0 });
-  });
-
   buildRings();
-  buildScenicFlyers();
   buildScenicRiders();
-
   for (let k = 0; k < 6; k++) {
     const bird = buildBird();
     scene.add(bird.group);
     birds.push(bird);
   }
+}
+
+// A pilot's flight. Its cycle (`period` seconds) is: take off and circle (the circle grows and it
+// climbs), fly round, come in to land (the circle shrinks as it comes down), then sit on the
+// ground. `s` is how far out it is: 0 on the ground, 1 flying round.
+function updatePilot(f, time) {
+  const phase = ((time + f.offset) / f.period) % 1;
+  let s;
+  if (phase < 0.1) s = phase / 0.1;
+  else if (phase < 0.6) s = 1;
+  else if (phase < 0.75) s = 1 - (phase - 0.6) / 0.15;
+  else s = 0;
+  const alt = f.cruise * s;
+  const a = time * f.speed + f.offset;
+  f.x = f.hx + Math.cos(a) * f.orbit * s;
+  f.z = f.hz + Math.sin(a) * f.orbit * s;
+  f.alt = alt;
+  f.landed = alt < 0.6;
+  f.group.position.set(f.x, heightAt(f.x, f.z) + alt, f.z);
+  if (f.kind === "plane") f.group.rotation.y = -a;   // nose along the circle
 }
 
 // Every frame. Returns a short message when something happens (a ring flown through), else null.
@@ -222,11 +242,19 @@ export function updateSky(time, dt, rider) {
   spinners.forEach(function (fn) { fn(time); });
   scenery.forEach(function (fn) { fn(time); });
 
-  // Flyers nobody is in: a flyer someone bailed out of comes down, the rest sit where they are.
+  const px = rider.person.group.position.x, pz = rider.person.group.position.z;
   flyers.forEach(function (f) {
     if (f.ridden) return;
-    f.alt = Math.max(0, (f.alt || 0) - 3 * dt);
-    f.group.position.set(f.x, heightAt(f.x, f.z) + f.alt, f.z);
+    if (f.npc) {
+      // Pilots are only worked out when they're near enough to see.
+      if (Math.hypot(f.hx - px, f.hz - pz) < 220) updatePilot(f, time);
+      return;
+    }
+    if (f.alt > 0) {
+      // A flyer someone bailed out of comes down by itself.
+      f.alt = Math.max(0, f.alt - 3 * dt);
+      f.group.position.set(f.x, heightAt(f.x, f.z) + f.alt, f.z);
+    }
   });
 
   // Flying through a ring: close enough to the middle, and at about the right height.

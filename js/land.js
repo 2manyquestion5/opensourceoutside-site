@@ -244,21 +244,25 @@ export function parkNear(x, z) {
   return null;
 }
 
-/* --- The airstrip ---
-   A small, flat airstrip up on a mountain. It's found by searching outwards from the town, so
-   it's the same mountain every time. It's flattened in heightAt, like a skate park. */
+/* --- Airstrips ---
+   Some cells get a small, level airstrip up on a mountain. Like the skate parks, it's decided per
+   cell from the hash, so the same cells always have one, and heightAt flattens the ground for it. */
 const AIRPORT_HALF = 8;   // the flat square is 16 × 16
-let airportCache;
-export function airportSite() {
-  if (airportCache !== undefined) return airportCache;
-  airportCache = null;   // set first, so nothing can loop back into this search
-  for (let r = 60; r < 300 && !airportCache; r += 8) {
-    for (let a = 0; a < 6.28 && !airportCache; a += 0.25) {
-      const x = TOWN.x + Math.cos(a) * r, z = TOWN.z + Math.sin(a) * r;
-      if (airportFits(x, z)) airportCache = { x: x, z: z, h: landHeight(x, z) };
+const airportCache = new Map();
+export function airportAt(i, j) {
+  const key = i + "," + j;
+  if (airportCache.has(key)) return airportCache.get(key);
+  let site = null;
+  if (hash(i * 53 + 9, j * 59 + 21) < 0.12) {
+    // Try a few spots in the cell; take the first that's a fair, level mountain top.
+    for (let k = 0; k < 4 && !site; k++) {
+      const x = OX + (i + 0.5) * CELL + (hash(i * 3 + k, j * 5 + 1) - 0.5) * 16;
+      const z = OZ + (j + 0.5) * CELL + (hash(i * 7 + 2, j * 3 + k) - 0.5) * 16;
+      if (airportFits(x, z)) site = { x: x, z: z, h: landHeight(x, z), id: key };
     }
   }
-  return airportCache;
+  airportCache.set(key, site);
+  return site;
 }
 
 // Is this a mountain top that's fairly level, clear of roads, railways and skate parks?
@@ -277,15 +281,21 @@ function airportFits(x, z) {
   return lo > WATER_LEVEL + 5 && hi - lo < 5;   // high enough to be a mountain, and not too bumpy to flatten
 }
 
-// Is (x, z) on the airstrip (or just beside it)?
+// The airstrip near (x, z), if any (checks this cell and its neighbours).
 export function airportNear(x, z) {
-  const p = airportSite();
-  return !!p && Math.abs(x - p.x) < AIRPORT_HALF + 6 && Math.abs(z - p.z) < AIRPORT_HALF + 6;
+  const ci = Math.floor((x - OX) / CELL), cj = Math.floor((z - OZ) / CELL);
+  for (let dj = -1; dj <= 1; dj++) {
+    for (let di = -1; di <= 1; di++) {
+      const p = airportAt(ci + di, cj + dj);
+      if (p && Math.abs(x - p.x) < 14 && Math.abs(z - p.z) < 14) return p;
+    }
+  }
+  return null;
 }
 
-// Trees and rocks keep off the skate parks and the airstrip (their ground is flat, not wild).
+// Trees and rocks keep off the skate parks and the airstrips (their ground is flat, not wild).
 export function flatAreaNear(x, z) {
-  return !!parkNear(x, z) || airportNear(x, z);
+  return !!parkNear(x, z) || !!airportNear(x, z);
 }
 
 /* --- Railways ---
@@ -319,7 +329,7 @@ export function heightAt(x, z) {
     const d = Math.max(Math.abs(x - park.x), Math.abs(z - park.z));
     h = mix(park.h, h, smoothstep(9, 13, d));
   }
-  const port = airportSite();
+  const port = airportNear(x, z);
   if (port) {
     // The airstrip: flat inside its square, blending back to the land at the edge.
     const d = Math.max(Math.abs(x - port.x), Math.abs(z - port.z));

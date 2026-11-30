@@ -130,6 +130,7 @@ export function dismount(bail) {
     t.ridden = false;
     t.heading = you.heading;
     t.alt = bail ? you.air : 0;   // height it's at; sky.js brings it down to the ground
+    t.npc = false;                // the pilot has gone: it's yours to leave where it lands
     t.group.rotation.set(0, you.heading, 0);
   } else {
     t.ridden = false;
