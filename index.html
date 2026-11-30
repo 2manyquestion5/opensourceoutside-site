@@ -53,18 +53,20 @@
   <!-- ===== THE FRAME =====
        Top left: the minimap (click it for the big map) and the quest you're on.
        Top right: the menu button.
-       Bottom right: the side panel with tabs, like RuneScape. js/ui.js fills all of it. -->
+       Bottom right: the side panel with tabs, like RuneScape. js/ui.js fills all of it.
+       On a phone the side panel starts closed, and the 🎒 button next to Menu opens and closes it. -->
   <header class="hud hud-top" hidden>
     <div class="minimap-box">
       <canvas id="minimap" width="180" height="180" aria-label="Minimap. Click for the big map."></canvas>
       <p class="quest-line" id="quest-line"></p>
     </div>
     <div class="hud-buttons">
+      <button type="button" class="button panel-toggle" id="panel-toggle" aria-expanded="false" aria-controls="side-panel" title="Backpack, skills, quest, craft">🎒</button>
       <button type="button" class="button" id="menu-button">☰ Menu</button>
     </div>
   </header>
 
-  <section class="box side-panel" id="side-panel" hidden>
+  <section class="box side-panel collapsed" id="side-panel" hidden>
     <div class="tabs" role="tablist">
       <button type="button" class="tab" role="tab" data-tab="inventory" title="Inventory (I)">🎒</button>
       <button type="button" class="tab" role="tab" data-tab="skills" title="Skills (K)">📊</button>

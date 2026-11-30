@@ -533,3 +533,43 @@ kbd {
 .unlocks { display: block !important; font-size: 13px; padding: 4px 0 6px 8px; border-left: 3px solid var(--accent); }
 .unlocks .got { color: var(--text); }
 .unlocks .locked { color: var(--muted); }
+
+
+/* ===== SMALL SCREENS: phones, and anything short or narrow =====
+   The problem on a phone: the minimap (180 px), the side panel (240 px) and the dialog together
+   cover most of a 390 px wide screen. So here: a smaller minimap, a side panel that starts closed
+   (the 🎒 button opens it) and is never taller than half the screen, and map and menu screens that
+   fit the screen and scroll instead of running off it. This block comes last so it wins over the
+   earlier rules. */
+.panel-toggle { display: none; }
+
+@media (max-width: 720px), (max-height: 520px) {
+  .hud-top { flex-direction: row; top: 8px; left: 8px; right: 8px; }
+  #minimap { width: 110px; height: 110px; border-width: 3px; box-shadow: 0 0 0 2px var(--dark-edge); }
+  .quest-line { max-width: 140px; font-size: 10px; }
+  .panel-toggle { display: inline-block; font-size: 18px; padding: 8px 12px; }
+  .hud-buttons .button { padding: 8px 12px; }
+
+  .side-panel { right: 8px; bottom: 8px; width: min(280px, calc(100vw - 16px)); max-height: 55vh; z-index: 5; }
+  .side-panel.collapsed { display: none; }
+
+  .prompt { bottom: 90px; max-width: 80vw; text-align: center; }
+  .dialog { bottom: 8px; max-height: 45vh; overflow-y: auto; }
+  .dialog-text { font-size: 16px; }
+  .dialog-actions { gap: 8px; }
+  .build-box { width: min(240px, 60vw); max-height: 60vh; overflow-y: auto; }
+
+  .screen { padding: 8px; }
+  .start-box { max-height: 100%; overflow-y: auto; padding: 16px; gap: 10px; }
+  .map-box { padding: 10px; gap: 6px; }
+  .menu-box { max-height: 94vh; padding: 12px; }
+  #map-canvas { width: min(100%, 55vh); margin: 0 auto; }
+  .map-title { font-size: 18px; }
+}
+
+/* A phone held sideways has very little height: a smaller map so the buttons under it stay on screen. */
+@media (max-height: 520px) {
+  #map-canvas { width: min(100%, 38vh); }
+  .map-box .hint:not(#save-note) { display: none; }
+  .map-title { font-size: 16px; }
+}

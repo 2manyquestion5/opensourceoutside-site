@@ -135,6 +135,14 @@ function drawMinimap() {
 /* ===== Menu ===== */
 function toggleMenu() { $("menu-screen").hidden = !$("menu-screen").hidden; }
 $("menu-button").addEventListener("click", toggleMenu);
+
+/* On a phone the side panel (backpack, skills, quest, craft) would cover half the screen, so it
+   starts closed (the "collapsed" class, which only does anything on small screens: see style.css)
+   and the 🎒 button next to Menu opens and closes it. */
+$("panel-toggle").addEventListener("click", function () {
+  const collapsed = $("side-panel").classList.toggle("collapsed");
+  $("panel-toggle").setAttribute("aria-expanded", String(!collapsed));
+});
 $("close-menu").addEventListener("click", toggleMenu);
 $("fullscreen-button").addEventListener("click", function () {
   if (document.fullscreenElement) document.exitFullscreen();
