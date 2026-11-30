@@ -16,7 +16,7 @@
 import * as THREE from "../vendor/three.module.js";
 import {
   WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, inCity, hash, noise, smoothstep01,
-  landHeight, roadCell, roadQuery, railQuery, heightAt, standHeight, skatePark,
+  landHeight, roadCell, roadQuery, railQuery, heightAt, standHeight, skatePark, flatAreaNear,
 } from "./land.js";
 import { buildTowns, villageNear } from "./towns.js";
 import { part, BOX, ROCK, buildItem, buildTree, buildStump, brickTexture, buildBike, buildBoard, buildWagon, buildRock, buildFire, buildPole } from "./shapes.js";
@@ -231,7 +231,7 @@ function buildChunk(cx, cz) {
     const x = x0 + hash(cx * 61 + i, cz * 37) * CHUNK;
     const z = z0 + hash(cz * 59 + i, cx * 41) * CHUNK;
     const h = heightAt(x, z);
-    if (h < WATER_LEVEL + 0.6 || inCity(x, z) || roadQuery(x, z).dist < ROAD_HALF_WIDTH + 4 || railQuery(x, z).dist < 6 || villageNear(x, z)) continue;
+    if (h < WATER_LEVEL + 0.6 || inCity(x, z) || roadQuery(x, z).dist < ROAD_HALF_WIDTH + 4 || railQuery(x, z).dist < 6 || villageNear(x, z) || flatAreaNear(x, z)) continue;
     const forest = noise(x * 0.04 + 7, z * 0.04 + 3);
     if (h > 9 && hash(i, cx + cz) > 0.7) {
       group.add(part(ROCK, "#8b8299", x, h + 0.3, z).rotateY(i));
@@ -255,7 +255,7 @@ function buildChunk(cx, cz) {
     const x = x0 + 3 + hash(cx * 71 + i, cz * 3) * 26;
     const z = z0 + 3 + hash(cz * 73 + i, cx * 5) * 26;
     const h = heightAt(x, z);
-    if (h < 2.5 || inCity(x, z) || roadQuery(x, z).dist < 6 || railQuery(x, z).dist < 6 || villageNear(x, z) || hash(i * 3, cx + cz * 7) > 0.5) continue;
+    if (h < 2.5 || inCity(x, z) || roadQuery(x, z).dist < 6 || railQuery(x, z).dist < 6 || villageNear(x, z) || flatAreaNear(x, z) || hash(i * 3, cx + cz * 7) > 0.5) continue;
     const r = hash(i * 11, cx * 3 + cz);
     const kind = h > 6 && r < 0.4 ? "iron" : r < 0.45 ? "copper" : "stone";
     const rock = { id: "r:" + key + ":" + i, kind: kind, x: x, z: z, group: null, chunk: group, emptyUntil: 0 };

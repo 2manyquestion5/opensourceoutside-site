@@ -244,6 +244,50 @@ export function parkNear(x, z) {
   return null;
 }
 
+/* --- The airstrip ---
+   A small, flat airstrip up on a mountain. It's found by searching outwards from the town, so
+   it's the same mountain every time. It's flattened in heightAt, like a skate park. */
+const AIRPORT_HALF = 8;   // the flat square is 16 × 16
+let airportCache;
+export function airportSite() {
+  if (airportCache !== undefined) return airportCache;
+  airportCache = null;   // set first, so nothing can loop back into this search
+  for (let r = 60; r < 300 && !airportCache; r += 8) {
+    for (let a = 0; a < 6.28 && !airportCache; a += 0.25) {
+      const x = TOWN.x + Math.cos(a) * r, z = TOWN.z + Math.sin(a) * r;
+      if (airportFits(x, z)) airportCache = { x: x, z: z, h: landHeight(x, z) };
+    }
+  }
+  return airportCache;
+}
+
+// Is this a mountain top that's fairly level, clear of roads, railways and skate parks?
+function airportFits(x, z) {
+  if (mountainMask(x, z) < 0.5 || inCity(x, z)) return false;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = -2; i <= 2; i++) {
+    for (let j = -2; j <= 2; j++) {
+      const px = x + i * AIRPORT_HALF / 2, pz = z + j * AIRPORT_HALF / 2;
+      const h = landHeight(px, pz);
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+      if (roadQuery(px, pz).dist < 18 || railQuery(px, pz).dist < 18 || parkNear(px, pz)) return false;
+    }
+  }
+  return lo > WATER_LEVEL + 5 && hi - lo < 5;   // high enough to be a mountain, and not too bumpy to flatten
+}
+
+// Is (x, z) on the airstrip (or just beside it)?
+export function airportNear(x, z) {
+  const p = airportSite();
+  return !!p && Math.abs(x - p.x) < AIRPORT_HALF + 6 && Math.abs(z - p.z) < AIRPORT_HALF + 6;
+}
+
+// Trees and rocks keep off the skate parks and the airstrip (their ground is flat, not wild).
+export function flatAreaNear(x, z) {
+  return !!parkNear(x, z) || airportNear(x, z);
+}
+
 /* --- Railways ---
    Long straight lines run east–west and north–south over the whole world, one every RAIL_EVERY
    road cells. They lie on cell borders, where roads cross them at right angles. A railway wants
@@ -274,6 +318,12 @@ export function heightAt(x, z) {
     // Flat inside an 18 × 18 square, blending back to the land over a few units.
     const d = Math.max(Math.abs(x - park.x), Math.abs(z - park.z));
     h = mix(park.h, h, smoothstep(9, 13, d));
+  }
+  const port = airportSite();
+  if (port) {
+    // The airstrip: flat inside its square, blending back to the land at the edge.
+    const d = Math.max(Math.abs(x - port.x), Math.abs(z - port.z));
+    h = mix(port.h, h, smoothstep(AIRPORT_HALF, AIRPORT_HALF + 4, d));
   }
   const road = roadQuery(x, z);
   if (road.dist < ROAD_HALF_WIDTH + 6 && h > WATER_LEVEL - 0.5) {

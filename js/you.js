@@ -14,6 +14,8 @@
     board    B, if you have a board in your backpack
     riding   F next to a bike, a person or an animal (you.mount). Their numbers are in
              creatures.js (MOUNTS). F again to get off; they stay where you leave them.
+    flyers   F or click a hot air balloon or a little plane to get in. Space climbs, Shift drops,
+             no key drifts down (flyAircraft). F gets you off once you're back on the ground.
 
   Ground: the land, plus whatever obstacle you're on (obstacles.js). When the ground suddenly
   drops away under you (the end of a kicker, the edge of a ledge), you fly off it, launched by
@@ -47,6 +49,8 @@ export const you = {
   energy: 100,
   swimming: false,
   air: 0, vy: 0, airTime: 0, airDuration: 1,
+  chute: false,         // floating down under a parachute (after bailing out of a flyer)
+  roll: null,           // a plane's barrel roll: 0 to 1 while it's going, null when not
   trick: null,
   grind: null,          // the obstacle you're grinding, or null
   lastGround: 0, lastOn: null,
@@ -64,6 +68,14 @@ export function buildYou() {
   you.board.position.y = -0.18;
   you.board.visible = false;
   you.person.group.add(you.board);
+  // A parachute: a half sphere above your head, shown only while you're floating down.
+  you.person.canopy = new THREE.Mesh(
+    new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshLambertMaterial({ color: "#f5dd86", side: THREE.DoubleSide })
+  );
+  you.person.canopy.position.y = 2.6;
+  you.person.canopy.visible = false;
+  you.person.group.add(you.person.canopy);
   scene.add(you.person.group);
 }
 
@@ -93,11 +105,15 @@ export function mount(kind, thing) {
   you.x = thing.x;
   you.z = thing.z;
   you.vx = 0; you.vz = 0;
+  you.chute = false;
+  you.person.canopy.visible = false;
   ui.toast(kind === "person" ? "Piggyback! F to hop off." : "On the " + MOUNTS[kind].name + ". F to get off.");
   ui.refresh();
 }
 
-export function dismount() {
+// Get off. `bail` true means jumping out of a flyer in the air: you keep your height and float
+// down under a parachute, and the flyer comes down by itself (see sky.js).
+export function dismount(bail) {
   const m = you.mount;
   if (!m) return;
   if (you.wagon) unhookWagon();
@@ -109,6 +125,12 @@ export function dismount() {
     layBikeDown(t);
     save.bikes[t.id] = { x: t.x, z: t.z, angle: t.angle, colour: t.colour };
     store();
+  } else if (m.stats.fly) {
+    // A flyer stays where it landed, facing the way you got off.
+    t.ridden = false;
+    t.heading = you.heading;
+    t.alt = bail ? you.air : 0;   // height it's at; sky.js brings it down to the ground
+    t.group.rotation.set(0, you.heading, 0);
   } else {
     t.ridden = false;
     t.heading = you.heading;
@@ -121,8 +143,16 @@ export function dismount() {
   if (!blocked(you.x + sx, you.z + sz, 0.35)) { you.x += sx; you.z += sz; }
   you.mount = null;
   you.mode = "walk";
-  you.air = 0; you.vy = 0; you.trick = null;
-  you.vx = 0; you.vz = 0;
+  you.roll = null;
+  if (bail) {
+    // Keep your height and speed, and float down under the parachute.
+    you.chute = true;
+    you.person.canopy.visible = true;
+    ui.toast("Parachute!");
+  } else {
+    you.air = 0; you.vy = 0; you.trick = null;
+    you.vx = 0; you.vz = 0;
+  }
   ui.refresh();
 }
 
@@ -147,6 +177,7 @@ export function unhookWagon() {
 /* ===== Jumping ===== */
 export function jump() {
   if (you.swimming || you.busy) return;
+  if (isFlying()) return;   // a flyer climbs while you hold Space (see flyAircraft)
   if (you.grind) {
     you.grind = null;
     you.vy = 5;
@@ -231,7 +262,8 @@ function handling(smooth, depth) {
     friction = 18;
   }
   if (you.swimming) { top = 2.2; push = 6; friction = 4; }
-  else if (depth > 0.2) top = Math.min(top, 3);   // wading
+  // Wading slows you down. A flyer is over the water, not in it, so it keeps its speed.
+  else if (depth > 0.2 && !(you.mount && you.mount.stats.fly)) top = Math.min(top, 3);   // wading
   return { top: top, push: push, friction: friction };
 }
 
@@ -243,6 +275,7 @@ export function updateYou(dt, time, camYaw) {
   const dir = you.busy ? { x: 0, z: 0 } : wantedDirection(camYaw);
   if (dir.arrived && you.goingTo) { arrivedAt = you.goingTo; you.goingTo = null; }
   const pushing = dir.x !== 0 || dir.z !== 0;
+  const flying = isFlying();
 
   // --- Water ---
   const onRoadHere = roadQuery(you.x, you.z).dist < ROAD_HALF_WIDTH;
@@ -267,7 +300,7 @@ export function updateYou(dt, time, camYaw) {
     const f = Math.max(0, 1 - (part("trucks") ? 0.1 : 0.3) * dt);   // iron trucks grind longer
     you.vx *= f;
     you.vz *= f;
-  } else if (you.air === 0) {
+  } else if (you.air === 0 || flying || you.chute) {   // a flyer (or a parachute) steers in the air too
     if (pushing) {
       const tx = dir.x * h.top, tz = dir.z * h.top;
       const dx = tx - you.vx, dz = tz - you.vz;
@@ -290,7 +323,7 @@ export function updateYou(dt, time, camYaw) {
   const speed = Math.hypot(you.vx, you.vz);
   const nx = you.x + you.vx * dt;
   const nz = you.z + you.vz * dt;
-  const deep = you.mode === "ride" && WATER_LEVEL - heightAt(nx, nz) > 0.6 && roadQuery(nx, nz).dist >= ROAD_HALF_WIDTH;
+  const deep = you.mode === "ride" && !you.mount.stats.fly && WATER_LEVEL - heightAt(nx, nz) > 0.6 && roadQuery(nx, nz).dist >= ROAD_HALF_WIDTH;
   if (deep) {
     you.vx = 0; you.vz = 0;
     ui.toast("Too deep to ride. F to get off and swim.");
@@ -308,7 +341,7 @@ export function updateYou(dt, time, camYaw) {
 
   // --- The ground, and flying off it ---
   const ground = groundAt(you.x, you.z);
-  if (!you.grind && you.air === 0 && you.mode !== "walk") {
+  if (!you.grind && you.air === 0 && you.mode !== "walk" && !flying) {
     const was = you.lastOn;
     // A quarter pipe's top: straight up, and you'll come back down going the other way.
     if (ground.on && atQuarterTop(ground.on, you.x, you.z)) {
@@ -350,6 +383,16 @@ export function updateYou(dt, time, camYaw) {
     } else {
       you.air = g.top - ground.y;
     }
+  } else if (flying) {
+    flyAircraft(dt, ground.y);
+  } else if (you.chute) {
+    // Under the parachute: sink slowly, and land when you reach the ground (or the water).
+    you.air = Math.max(0, you.air - 2.5 * dt);
+    if (you.air === 0) {
+      you.chute = false;
+      you.person.canopy.visible = false;
+      ui.toast("Landed!");
+    }
   } else if (you.air > 0 || you.vy > 0) {
     you.vy -= GRAVITY * dt;
     you.air += you.vy * dt;
@@ -364,6 +407,36 @@ export function updateYou(dt, time, camYaw) {
   placeBody(ground.y, dt, time, speed);
   if (you.wagon) pullWagon();
   return arrivedAt;
+}
+
+/* ===== Flyers: hot air balloons and little planes =====
+   Space climbs, Shift comes down, and with no key they drift down at their own `sink` speed
+   (numbers in creatures.js). They can't sink below the ground or the water, so they always come
+   down gently on land. F gets you off once you're on the ground. */
+function isFlying() {
+  return you.mode === "ride" && !!you.mount && !!you.mount.stats.fly;
+}
+
+function flyAircraft(dt, groundY) {
+  const s = you.mount.stats;
+  const floor = Math.max(0, 0.5 - groundY);   // never lower than just above the water or ground
+  let rate = -s.sink;
+  if (held.has(" ")) rate = s.climb;
+  else if (held.has("shift")) rate = -s.climb;
+  you.air = Math.min(60, Math.max(floor, you.air + rate * dt));
+  if (you.roll !== null) {
+    you.roll += dt;   // a barrel roll takes one second
+    if (you.roll >= 1) you.roll = null;
+  }
+  you.vy = 0;
+  you.trick = null;
+}
+
+// Z in a little plane (in the air): one barrel roll. Balloons can't do it.
+export function barrelRoll() {
+  if (!you.mount || you.mount.kind !== "plane" || you.air < 0.6 || you.roll !== null) return;
+  you.roll = 0;
+  ui.toast("Barrel roll!");
 }
 
 function land() {
@@ -455,6 +528,12 @@ function animate(time, speed, turn) {
     if (you.trick === "360 flip") { you.board.rotation.z = progress * Math.PI * 2; you.board.rotation.y = progress * Math.PI * 2; }
     if (you.trick === "frontside air") g.rotation.y += progress * Math.PI;   // turn round in the air
     if (you.grind) p.legL.rotation.x = 0.3;
+  } else if (m && m.stats.fly) {
+    // Sitting in the basket or the cockpit. The flyer itself does the flying.
+    swing(p, time, 0, 0);
+    p.armL.rotation.x = -0.9;
+    p.armR.rotation.x = -0.9;
+    if (m.kind === "plane") m.thing.group.rotation.z = you.roll !== null ? you.roll * Math.PI * 2 : 0;   // the barrel roll
   } else if (m && m.kind === "bike") {
     swing(p, time, speed > 0.5 && you.air === 0 ? 0.7 : 0, speed * 1.5);
     p.armL.rotation.x = -1.1;

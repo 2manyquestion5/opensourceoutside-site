@@ -34,6 +34,7 @@ import { save, store, give, take, has, count, gainXp, level, freeSlots, WAGON_SL
 import { questBox, setStep, LOGS_WANTED } from "./quests.js";
 import { logsAvailable, takeLogs, pickUpBuilt } from "./build.js";
 import { you, setMode, mount, dismount, hookWagon, unhookWagon } from "./you.js";
+import { flyers } from "./sky.js";
 import { ui } from "./ui.js";
 
 const CREW_LINES = [
@@ -53,6 +54,10 @@ export function interact(thing) {
   else if (thing.kind === "crew") ui.showDialog("Crew", CREW_LINES[Math.floor(Math.random() * CREW_LINES.length)], [bye]);
   else if (thing.kind === "creature" && thing.creature) creatureDialog(thing.creature);
   else if (thing.kind === "bike" && bikes.has(thing.id)) rideDialog("Bike", "A bike, free to ride. F gets you on and off.", "bike", bikes.get(thing.id));
+  else if ((thing.kind === "balloon" || thing.kind === "plane") && flyers.has(thing.id) && !flyers.get(thing.id).ridden) {
+    const f = flyers.get(thing.id);
+    rideDialog(thing.kind === "plane" ? "Little plane" : "Hot air balloon", "Want a ride? Space climbs, Shift comes down, and F gets you off once you're back on the ground.", thing.kind, f);
+  }
   else if (thing.kind === "board" && boards.has(thing.id)) pickUpBoard(boards.get(thing.id));
   else if (thing.kind === "wagon" && wagons.has(thing.id)) wagonDialog(wagons.get(thing.id));
   else if (thing.kind === "rock" && rocks.has(thing.id)) rockDialog(rocks.get(thing.id));
@@ -76,17 +81,21 @@ function nearby() {
     if (d < 2.6) list.push({ kind: kind, thing: thing, d: d, label: label });
   }
   bikes.forEach(function (b) { if (!you.mount || you.mount.thing !== b) add("bike", b, b.x, b.z, "Ride the bike"); });
+  flyers.forEach(function (f) {
+    if (!f.ridden) add(f.kind, f, f.x, f.z, f.kind === "plane" ? "Get in the little plane" : "Get in the hot air balloon");
+  });
   creatures.forEach(function (c) { if (!c.ridden) add("creature", c, c.x, c.z, c.kind === "person" ? "Piggyback ride" : "Ride the " + c.kind); });
   boards.forEach(function (b) { add("board", b, b.x, b.z, "Pick up the " + ITEMS[b.item].name.toLowerCase()); });
   wagons.forEach(function (w) { if (you.wagon !== w) add("wagon", w, w.group.position.x, w.group.position.z, you.mount ? "Hook on the wagon" : "Wagon"); });
   // Riding and picking up come first; a wagon only when nothing else is close.
-  const rank = { bike: 0, creature: 0, board: 0, wagon: 1 };
+  const rank = { bike: 0, creature: 0, board: 0, balloon: 0, plane: 0, wagon: 1 };
   return list.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || a.d - b.d; });
 }
 
 // The hint at the bottom: what F would do right now.
 export function fPrompt() {
   if (you.mount) {
+    if (you.mount.stats.fly && you.air > 0.6) return "Space: climb  ·  Shift: come down  ·  Z: barrel roll  ·  F: bail out";
     const w = nearby().find(function (n) { return n.kind === "wagon"; });
     if (w && !you.wagon) return "F: Hook on the wagon";
     return "F: Get off";
@@ -107,6 +116,7 @@ function waterAhead() {
 export function pressF() {
   if (you.busy) return;
   if (you.mount) {
+    if (you.mount.stats.fly && you.air > 0.6) { dismount(true); return; }   // in the air: bail out under a parachute
     const w = nearby().find(function (n) { return n.kind === "wagon"; });
     if (w && !you.wagon) hookWagon(w.thing);
     else dismount();
@@ -116,6 +126,7 @@ export function pressF() {
   if (!n) { if (has("pole") && waterAhead()) startFishing(); return; }
   if (you.mode === "board") setMode("walk");
   if (n.kind === "bike") mount("bike", n.thing);
+  else if (n.kind === "balloon" || n.kind === "plane") mount(n.kind, n.thing);
   else if (n.kind === "creature") mount(n.thing.kind, n.thing);
   else if (n.kind === "board") pickUpBoard(n.thing);
   else if (n.kind === "wagon") wagonDialog(n.thing);
@@ -125,7 +136,7 @@ export function pressF() {
 /* ===== Riding, boards, wagons ===== */
 function rideDialog(name, text, kind, thing) {
   ui.showDialog(name, text, [
-    { label: "Ride", main: true, run: function () { ui.hideDialog(); if (you.mount) dismount(); mount(kind, thing); } },
+    { label: "Ride", main: true, run: function () { ui.hideDialog(); if (you.mount) dismount(you.mount.stats.fly); mount(kind, thing); } },
     bye,
   ]);
 }

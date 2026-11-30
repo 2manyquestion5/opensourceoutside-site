@@ -24,6 +24,10 @@ export const MOUNTS = {
   sheep:  { name: "sheep",  top: 4.5,grass: 4.5, push: 5, friction: 4,   seat: 0.75, jump: 4,   trick: "sheep hop" },
   dog:    { name: "dog",    top: 7,  grass: 7,   push: 8, friction: 4,   seat: 0.55, jump: 5,   trick: "dog leap" },
   person: { name: "person", top: 4.8,grass: 4.5, push: 6, friction: 6,   seat: 1.0,  jump: 3,   trick: "piggyback hop" },
+  // Flying things: no gravity, Space climbs, Shift comes down, and with no key they sink at `sink`
+  // (see you.js flyAircraft). They land by themselves when they reach the ground.
+  balloon: { name: "hot air balloon", top: 7, grass: 7, push: 3, friction: 0.5, seat: 0.9, jump: 0, trick: null, fly: true, climb: 3.5, sink: 0.8 },
+  plane:   { name: "little plane", top: 12, grass: 12, push: 5, friction: 0.4, seat: 0.45, jump: 0, trick: null, fly: true, climb: 5, sink: 2.5 },
 };
 
 export const creatures = new Set();

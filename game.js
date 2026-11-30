@@ -28,11 +28,12 @@ import { save, store } from "./js/state.js";
 import { scene, clickables, groundMeshes, updateChunks, loadPlantedTrees, updatePlantedTrees, loadYourThings, CHUNK, trees, bikes, wagons, rocks, fires, updateFires, refillRocks } from "./js/world.js";
 import { buildCity, updateCity, crew, park, shops } from "./js/city.js";
 import { creatures, updateCreatures } from "./js/creatures.js";
-import { you, held, buildYou, setMode, jump, updateYou, camera, cam, updateCamera } from "./js/you.js";
+import { you, held, buildYou, setMode, jump, updateYou, camera, cam, updateCamera, barrelRoll } from "./js/you.js";
 import { interact, updateActions, plant, pressF, fPrompt } from "./js/actions.js";
 import { placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/build.js";
 import { ui } from "./js/ui.js";
 import { trainsGroup, updateTrains } from "./js/towns.js";
+import { buildSky, updateSky } from "./js/sky.js";
 
 
 /* ===== Screen ===== */
@@ -115,7 +116,7 @@ canvas.addEventListener("wheel", function (event) {
 document.addEventListener("keydown", function (event) {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const key = event.key.toLowerCase();
-  if (["w", "a", "s", "d", "q", "e", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+  if (["w", "a", "s", "d", "q", "e", "shift", " ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
     held.add(key);
     if (key.startsWith("arrow")) event.preventDefault();
   }
@@ -123,6 +124,7 @@ document.addEventListener("keydown", function (event) {
   if (key === " ") { event.preventDefault(); jump(); }
   if (key === "b") toggleBoard();
   if (key === "f") pressF();
+  if (key === "z") barrelRoll();
   if (key === "c") ui.showTab("craft");
   if (key === "i") ui.showTab("inventory");
   if (key === "k") ui.showTab("skills");
@@ -223,6 +225,8 @@ function tick(now) {
   if (promptTimer <= 0) { promptTimer = 0.25; ui.prompt(started ? fPrompt() : null); if (started) ui.drawMinimap(); refillRocks(); }
   updateCity(dt, time, you.x, you.z);
   updateTrains(time, you.x, you.z);
+  const skyNews = updateSky(time, dt, you);
+  if (skyNews) ui.toast(skyNews);
   updatePlantedTrees(Date.now());
   updateCamera(dt);
   ui.updateEnergy();
@@ -247,6 +251,7 @@ buildCity();
 buildYou();
 loadYourThings();
 loadPlantedTrees();
+buildSky();
 applyTime();
 store();
 updateChunks(you.x, you.z);
