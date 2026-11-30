@@ -1,9 +1,11 @@
 /*
   build.js: crafting with logs, Minecraft style. Shown in the Craft tab of the side panel (C).
 
+  A recipe says what it needs, e.g. { log: 2 } or { copper: 2, stone: 1 }. Plain logs can come
+  from your backpack or wagons nearby; everything else from your backpack.
   Two kinds of recipe:
-    item     goes straight into your backpack (a skateboard)
-    placed   you put it in the world (a wagon, ramps, rails)
+    item     goes straight into your backpack (a skateboard, a fishing pole, board parts)
+    placed   you put it in the world (a campfire, a wagon, ramps, rails)
   Pick a placed one: a see-through copy appears in front of you.
   R turns it, a click (or Enter) places it, Esc cancels. Placed things are saved, and skate
   things work straight away (they're obstacles, see obstacles.js). Click something you built
@@ -13,20 +15,40 @@
 */
 
 import { WATER_LEVEL, standHeight, heightAt } from "./land.js";
-import { scene, blocked, wagons, built, addWagon, addBuilt, showWagonLogs } from "./world.js";
+import { scene, blocked, wagons, built, addWagon, addBuilt, showWagonLogs, addFire } from "./world.js";
+import { ITEMS } from "./items.js";
 import { TYPES, ghostMesh, removeObstacle } from "./obstacles.js";
-import { buildWagon } from "./shapes.js";
+import { buildWagon, buildFire } from "./shapes.js";
 import { save, store, count, take, give, newId, freeSlots } from "./state.js";
 import { you } from "./you.js";
 import { ui } from "./ui.js";
 
 // What you can build, and what it costs. The skate things come from obstacles.js.
 export const RECIPES = [
-  { type: "board", name: "Skateboard", logs: 1, item: true },
-  { type: "wagon", name: "Wagon (carries 20 logs)", logs: 6 },
+  { type: "board", name: "Skateboard", needs: { log: 1 }, item: true },
+  { type: "pole", name: "Fishing pole", needs: { log: 2 }, item: true },
+  { type: "fire", name: "Campfire", needs: { log: 1 } },
+  { type: "wagon", name: "Wagon (carries 20 logs)", needs: { log: 6 } },
+  { type: "oak_deck", name: "Oak deck", needs: { oak_log: 2 }, item: true },
+  { type: "bearings", name: "Copper bearings", needs: { copper: 2, stone: 1 }, item: true },
+  { type: "trucks", name: "Iron trucks", needs: { iron: 3 }, item: true },
+  { type: "soft_wheels", name: "Big soft wheels", needs: { maple_log: 1, willow_log: 2 }, item: true },
 ].concat(
-  Object.keys(TYPES).map(function (t) { return { type: t, name: TYPES[t].name, logs: TYPES[t].logs }; })
+  Object.keys(TYPES).map(function (t) { return { type: t, name: TYPES[t].name, needs: { log: TYPES[t].logs } }; })
 );
+
+// How many of a thing you can use: plain logs count wagons too.
+function available(thing) { return thing === "log" ? logsAvailable() : count(thing); }
+function canMake(r) { return Object.keys(r.needs).every(function (k) { return available(k) >= r.needs[k]; }); }
+function useUp(r) {
+  Object.keys(r.needs).forEach(function (k) { if (k === "log") takeLogs(r.needs[k]); else take(k, r.needs[k]); });
+}
+function needsText(r) {
+  return Object.keys(r.needs).map(function (k) {
+    const n = r.needs[k];
+    return n + " " + ITEMS[k].name.toLowerCase() + (n > 1 ? "s" : "");   // "2 logs", "1 stone"
+  }).join(", ");
+}
 
 // Wagons whose logs you can use: the one hooked on, and any within 12 units.
 function wagonsInReach() {
@@ -58,18 +80,17 @@ export function takeLogs(n) {
 /* ===== The Craft tab: one button per recipe (ui.js calls this when the tab is shown) ===== */
 export function drawCraft(list, note) {
   list.replaceChildren();
-  const have = logsAvailable();
-  note.textContent = "You have " + have + " logs to use (backpack and wagons nearby).";
+  note.textContent = "Logs to use: " + logsAvailable() + " (backpack and wagons nearby).";
   RECIPES.forEach(function (r) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "button build-item";
-    b.textContent = r.name + " · " + r.logs + (r.logs === 1 ? " log" : " logs");
-    b.disabled = have < r.logs;
+    b.textContent = r.name + " · " + needsText(r);
+    b.disabled = !canMake(r);
     b.addEventListener("click", function () {
       if (r.item) {
         if (freeSlots() < 1) { ui.toast("Your backpack is full."); return; }
-        takeLogs(r.logs);
+        useUp(r);
         give(r.type);
         ui.toast("Crafted: " + r.name);
       } else {
@@ -88,7 +109,7 @@ function startPlacing(recipe) {
   cancelPlacing();
   placing.recipe = recipe;
   placing.turn = 0;
-  placing.ghost = recipe.type === "wagon" ? buildWagon() : ghostMesh(recipe.type);
+  placing.ghost = recipe.type === "wagon" ? buildWagon() : recipe.type === "fire" ? buildFire() : ghostMesh(recipe.type);
   scene.add(placing.ghost);
   ui.toast("Click to place · R to turn · Esc to cancel");
 }
@@ -121,9 +142,14 @@ export function place() {
   const r = placing.recipe;
   const s = spot();
   if (blocked(s.x, s.z, 0.5) || heightAt(s.x, s.z) < WATER_LEVEL + 0.2) { ui.toast("Can't build there."); return true; }
-  if (logsAvailable() < r.logs) { ui.toast("Not enough logs."); cancelPlacing(); return true; }
-  takeLogs(r.logs);
-  if (r.type === "wagon") {
+  if (!canMake(r)) { ui.toast("Not enough to build it."); cancelPlacing(); return true; }
+  useUp(r);
+  if (r.type === "fire") {
+    const data = { id: newId("fire"), x: s.x, z: s.z };
+    save.fires.push(data);
+    addFire(data);
+    ui.toast("Campfire lit! Click it to burn logs or cook fish.");
+  } else if (r.type === "wagon") {
     const data = { id: newId("wagon"), x: s.x, z: s.z, angle: s.angle, logs: 0 };
     save.wagons.push(data);
     addWagon(data);

@@ -156,7 +156,7 @@ export function jump() {
   }
   if (you.air > 0) return;
   const speed = Math.hypot(you.vx, you.vz);
-  if (you.mode === "board") { you.vy = 6.5 + level("skating") * 0.05; you.trick = "kickflip"; }
+  if (you.mode === "board") { you.vy = 6.5 + level("skating") * 0.05 + (part("oak_deck") ? 1.5 : 0); you.trick = "kickflip"; }
   else if (you.mode === "ride") {
     const s = you.mount.stats;
     you.vy = s.jump + (you.mount.kind === "bike" ? level("biking") * 0.05 : 0);
@@ -206,13 +206,18 @@ function wantedDirection(camYaw) {
   return { x: 0, z: 0 };
 }
 
+// Is this part fitted to your board? (Board parts: see items.js.)
+function part(name) { return save.boardParts.includes(name); }
+
 // The three numbers for how you're moving right now (see the top of this file).
 function handling(smooth, depth) {
   let top, push, friction;
   if (you.mode === "board") {
-    top = smooth ? 9 + level("skating") * 0.25 : 3.5;
-    push = 7;
-    friction = smooth ? 0.7 : 3;
+    // Soft wheels make grass as good as road. Bearings add speed, trucks make you turn sharper.
+    const rolls = smooth || part("soft_wheels");
+    top = rolls ? 9 + level("skating") * 0.25 + (part("bearings") ? 3 : 0) : 3.5;
+    push = 7 + (part("trucks") ? 3 : 0);
+    friction = rolls ? 0.7 : 3;
   } else if (you.mode === "ride") {
     const s = you.mount.stats;
     const bike = you.mount.kind === "bike";
@@ -259,7 +264,7 @@ export function updateYou(dt, time, camYaw) {
   const smooth = here === "road" || here === "paving" || you.lastOn !== null;
   const h = handling(smooth, depth);
   if (you.grind) {
-    const f = Math.max(0, 1 - 0.3 * dt);
+    const f = Math.max(0, 1 - (part("trucks") ? 0.1 : 0.3) * dt);   // iron trucks grind longer
     you.vx *= f;
     you.vz *= f;
   } else if (you.air === 0) {
@@ -276,7 +281,7 @@ export function updateYou(dt, time, camYaw) {
       you.vz *= f;
     }
   }
-  if (you.mode === "board" && !smooth && pushing && !you.warnedGrass && you.air === 0) {
+  if (you.mode === "board" && !smooth && !part("soft_wheels") && pushing && !you.warnedGrass && you.air === 0) {
     ui.toast("Grass is slow on a board. Roads, squares and skate parks are smooth.");
     you.warnedGrass = true;
   }

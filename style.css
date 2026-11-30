@@ -527,3 +527,9 @@ kbd {
 .menu-box { width: min(560px, 94vw); max-height: 88vh; overflow-y: auto; }
 .guide h3 { font-family: "Silkscreen", monospace; font-size: 13px; color: var(--yellow); margin: 14px 0 4px; }
 .guide p { font-size: 15px; }
+
+.skills-list li.skill { cursor: pointer; }
+.skills-list li.skill.open .skill-name { color: var(--yellow); }
+.unlocks { display: block !important; font-size: 13px; padding: 4px 0 6px 8px; border-left: 3px solid var(--accent); }
+.unlocks .got { color: var(--text); }
+.unlocks .locked { color: var(--muted); }

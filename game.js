@@ -24,7 +24,7 @@ import * as THREE from "./vendor/three.module.js";
 import { WATER_LEVEL, TOWN, skatePark } from "./js/land.js";
 import { windowGlass } from "./js/shapes.js";
 import { save, store } from "./js/state.js";
-import { scene, clickables, groundMeshes, updateChunks, loadPlantedTrees, updatePlantedTrees, loadYourThings, CHUNK, trees, bikes, wagons } from "./js/world.js";
+import { scene, clickables, groundMeshes, updateChunks, loadPlantedTrees, updatePlantedTrees, loadYourThings, CHUNK, trees, bikes, wagons, rocks, fires, updateFires, refillRocks } from "./js/world.js";
 import { buildCity, updateCity, crew, park, shops } from "./js/city.js";
 import { creatures, updateCreatures } from "./js/creatures.js";
 import { you, held, buildYou, setMode, jump, updateYou, camera, cam, updateCamera } from "./js/you.js";
@@ -76,7 +76,7 @@ canvas.addEventListener("pointerup", function (event) {
 });
 
 // How close you walk to each kind of thing before using it.
-const STOP_AT = { npc: 3.2, tree: 1.6, item: 2, crew: 2, creature: 2, bike: 1.8, board: 1.2, wagon: 2.2, built: 2.5 };
+const STOP_AT = { npc: 3.2, tree: 1.6, item: 2, crew: 2, creature: 2, bike: 1.8, board: 1.2, wagon: 2.2, built: 2.5, rock: 1.8, fire: 2 };
 
 // A click: something you can use? Walk there and use it. The ground? Walk there.
 function clickAt(sx, sy) {
@@ -215,9 +215,10 @@ function tick(now) {
   updateActions(dt, time);
   updateCreatures(dt, time);
   updatePlacing();
+  updateFires(time);
   // What F would do: worked out 5 times a second (it checks everything nearby, so not every frame).
   promptTimer -= dt;
-  if (promptTimer <= 0) { promptTimer = 0.25; ui.prompt(started ? fPrompt() : null); if (started) ui.drawMinimap(); }
+  if (promptTimer <= 0) { promptTimer = 0.25; ui.prompt(started ? fPrompt() : null); if (started) ui.drawMinimap(); refillRocks(); }
   updateCity(dt, time, you.x, you.z);
   updatePlantedTrees(Date.now());
   updateCamera(dt);
@@ -250,4 +251,4 @@ requestAnimationFrame(tick);
 
 // For testing in the browser console: window.oso.you, window.oso.save
 window.oso = { scene: scene, you: you, save: save, TOWN: TOWN, interact: interact, setMode: setMode, jump: jump, trees: trees,
-  park: park, plant: plant, skatePark: skatePark, held: held, bikes: bikes, wagons: wagons, creatures: creatures, pressF: pressF, place: place };
+  park: park, plant: plant, skatePark: skatePark, held: held, bikes: bikes, wagons: wagons, rocks: rocks, fires: fires, creatures: creatures, pressF: pressF, place: place };

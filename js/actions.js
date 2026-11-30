@@ -13,16 +13,19 @@
     crew      one of our crew, for a chat
     creature  a person or animal: ride it
     bike      a bike lying around: ride it
-    board     a skateboard lying around: pick it up
+    board     something lying around (a skateboard, a fishing pole): pick it up
+    rock      mine it (needs a pickaxe), for stone or ore
+    fire      one of your campfires: burn logs, cook fish
     wagon     one of your wagons: move logs in or out, hook it on
     built     something you built: pick it up
 
-  Also here: chopping (a few swings, done over time in updateActions), planting, and using
-  things in your backpack.
+  Also here: chopping, mining and fishing (done over time in updateActions), planting, and
+  using things in your backpack (eating, fitting board parts).
 */
 
-import { TOWN, SQUARE_HALF, WATER_LEVEL, ROAD_HALF_WIDTH, roadQuery, heightAt } from "./land.js";
-import { items, trees, bikes, boards, wagons, built, placeItem, placeTree, addPlantedTree, removeBoard, blocked, showWagonLogs } from "./world.js";
+import { TOWN, SQUARE_HALF, WATER_LEVEL, ROAD_HALF_WIDTH, roadQuery, heightAt, surfaceAt } from "./land.js";
+import { items, trees, bikes, boards, wagons, built, rocks, fires, placeItem, placeTree, placeRock, addPlantedTree, removeBoard, blocked, showWagonLogs } from "./world.js";
+import { ITEMS, TREE_KINDS, ROCK_KINDS, FISH, BURN_XP, BOARD_PARTS } from "./items.js";
 import { creatures, MOUNTS } from "./creatures.js";
 import { park } from "./city.js";
 import { ITEM_INFO } from "./shapes.js";
@@ -52,6 +55,8 @@ export function interact(thing) {
   else if (thing.kind === "bike" && bikes.has(thing.id)) rideDialog("Bike", "A bike, free to ride. F gets you on and off.", "bike", bikes.get(thing.id));
   else if (thing.kind === "board" && boards.has(thing.id)) pickUpBoard(boards.get(thing.id));
   else if (thing.kind === "wagon" && wagons.has(thing.id)) wagonDialog(wagons.get(thing.id));
+  else if (thing.kind === "rock" && rocks.has(thing.id)) rockDialog(rocks.get(thing.id));
+  else if (thing.kind === "fire" && fires.has(thing.id)) fireDialog(fires.get(thing.id));
   else if (thing.kind === "built" && built.has(thing.id)) {
     const o = built.get(thing.id);
     ui.showDialog(TYPES[o.type].name, "You built this. Pick it up to get the logs back.", [
@@ -72,7 +77,7 @@ function nearby() {
   }
   bikes.forEach(function (b) { if (!you.mount || you.mount.thing !== b) add("bike", b, b.x, b.z, "Ride the bike"); });
   creatures.forEach(function (c) { if (!c.ridden) add("creature", c, c.x, c.z, c.kind === "person" ? "Piggyback ride" : "Ride the " + c.kind); });
-  boards.forEach(function (b) { add("board", b, b.x, b.z, "Pick up the board"); });
+  boards.forEach(function (b) { add("board", b, b.x, b.z, "Pick up the " + ITEMS[b.item].name.toLowerCase()); });
   wagons.forEach(function (w) { if (you.wagon !== w) add("wagon", w, w.group.position.x, w.group.position.z, you.mount ? "Hook on the wagon" : "Wagon"); });
   // Riding and picking up come first; a wagon only when nothing else is close.
   const rank = { bike: 0, creature: 0, board: 0, wagon: 1 };
@@ -87,7 +92,16 @@ export function fPrompt() {
     return "F: Get off";
   }
   const n = nearby()[0];
-  return n ? "F: " + n.label : null;
+  if (n) return "F: " + n.label;
+  return has("pole") && waterAhead() ? "F: Fish" : null;
+}
+
+// Is there water just in front of you (where a fishing line would land)?
+function waterAhead() {
+  for (const d of [1.5, 2.5, 3.5]) {
+    if (surfaceAt(you.x + Math.sin(you.heading) * d, you.z + Math.cos(you.heading) * d) === "water") return true;
+  }
+  return false;
 }
 
 export function pressF() {
@@ -99,7 +113,7 @@ export function pressF() {
     return;
   }
   const n = nearby()[0];
-  if (!n) return;
+  if (!n) { if (has("pole") && waterAhead()) startFishing(); return; }
   if (you.mode === "board") setMode("walk");
   if (n.kind === "bike") mount("bike", n.thing);
   else if (n.kind === "creature") mount(n.thing.kind, n.thing);
@@ -131,12 +145,13 @@ function creatureDialog(c) {
 }
 
 function pickUpBoard(b) {
-  if (!give("board")) { ui.toast("Your backpack is full."); return; }
+  if (!give(b.item)) { ui.toast("Your backpack is full."); return; }
   removeBoard(b);
   save.taken.push(b.id);
   store();
   ui.hideDialog();
-  ui.toast(count("board") > 1 ? "Another board. Spares!" : "Got a board! Press B to ride it.");
+  if (b.item === "pole") ui.toast("Got a fishing pole! Stand by water and press F.");
+  else ui.toast(count("board") > 1 ? "Another board. Spares!" : "Got a board! Press B to ride it.");
 }
 
 function wagonDialog(w) {
@@ -204,20 +219,27 @@ function roomForLog() {
 }
 
 function treeDialog(tree) {
+  const kind = TREE_KINDS[tree.kind];
+  const name = tree.kind === "normal" ? "Tree" : ITEMS[kind.log].name.replace(" log", " tree");
   if (!has("axe")) {
-    ui.showDialog("Tree", "A good tree. You'd need an axe to cut it. The tool shop on the square has them.", [bye]);
+    ui.showDialog(name, "A good tree. You'd need an axe to cut it. The tool shop on the square has them.", [bye]);
     return;
   }
-  if (!roomForLog()) {
+  if (level("woodcutting") < kind.level) {
+    ui.showDialog(name, "You need Woodcutting level " + kind.level + " to cut this one.", [bye]);
+    return;
+  }
+  const rare = kind.log !== "log";
+  if (rare ? !save.inv.includes(null) : !roomForLog()) {
     ui.showDialog("Tree", "Your backpack is full. Build a wagon (C) to carry " + WAGON_SLOTS + " more logs, or put some in one.", [bye]);
     return;
   }
-  ui.showDialog("Tree", "Cut it down for a log?", [
+  ui.showDialog(name, "Cut it down for " + (rare ? "a " + ITEMS[kind.log].name.toLowerCase() : "a log") + "?", [
     { label: "Chop", main: true, run: function () {
       ui.hideDialog();
       if (you.mode === "board") setMode("walk");   // riding is fine: chop from the saddle
       // Fewer swings at higher Woodcutting levels.
-      you.busy = { kind: "chop", tree: tree, swings: Math.max(1, 5 - Math.floor(level("woodcutting") / 3)), timer: 0 };
+      you.busy = { kind: "chop", tree: tree, swings: Math.max(1, kind.swings - Math.floor(level("woodcutting") / 3)), timer: 0 };
       you.vx = 0;
       you.vz = 0;
       you.heading = Math.atan2(tree.x - you.x, tree.z - you.z);
@@ -226,10 +248,12 @@ function treeDialog(tree) {
   ]);
 }
 
-// Every frame: carry on with whatever you're busy with (only chopping, for now).
+// Every frame: carry on with whatever you're busy with: chopping, mining or fishing.
 export function updateActions(dt, time) {
   const b = you.busy;
-  if (!b || b.kind !== "chop") return;
+  if (!b) return;
+  if (b.kind === "mine") return mining(b, dt, time);
+  if (b.kind === "fish") return fishing(b, dt, time);
   const arm = you.person.armR;
   arm.rotation.x = -2 + Math.abs(Math.sin(time * 4)) * 1.6;   // the axe goes up and down
   b.timer += dt;
@@ -238,16 +262,112 @@ export function updateActions(dt, time) {
   b.swings--;
   b.tree.group.rotation.z = (b.swings % 2 ? 0.05 : -0.05);   // the tree shakes
   if (b.swings > 0) return;
-  const where = roomForLog();
-  if (where === "backpack") give("log");
-  else if (where) { where.data.logs++; showWagonLogs(where); }
+  const kind = TREE_KINDS[b.tree.kind];
   save.cut.push(b.tree.id);
   placeTree(b.tree);
   you.busy = null;
   arm.rotation.x = 0;
-  gainXp("woodcutting", 25);
-  ui.toast(where === "backpack" ? "A log, into your backpack." : where ? "A log, into the wagon." : "No room for the log.");
+  gainXp("woodcutting", kind.xp);
+  if (kind.log !== "log") {
+    give(kind.log);   // rare logs go in your backpack
+    ui.toast("You got a " + ITEMS[kind.log].name.toLowerCase() + "!");
+  } else {
+    const where = roomForLog();
+    if (where === "backpack") give("log");
+    else if (where) { where.data.logs++; showWagonLogs(where); }
+    ui.toast(where === "backpack" ? "A log, into your backpack." : where ? "A log, into the wagon." : "No room for the log.");
+  }
   store();
+}
+
+
+/* ===== Mining ===== */
+function rockDialog(rock) {
+  const k = ROCK_KINDS[rock.kind];
+  const name = rock.kind === "stone" ? "Rock" : ITEMS[k.ore].name.replace(" ore", "") + " rock";
+  if (Date.now() < rock.emptyUntil) { ui.showDialog(name, "Mined out. It'll have more in a minute.", [bye]); return; }
+  if (!has("pickaxe")) { ui.showDialog(name, "You'd need a pickaxe. The tool shop on the square has them.", [bye]); return; }
+  if (level("mining") < k.level) { ui.showDialog(name, "You need Mining level " + k.level + " for this one.", [bye]); return; }
+  if (!save.inv.includes(null)) { ui.showDialog(name, "Your backpack is full.", [bye]); return; }
+  ui.showDialog(name, "Mine it for " + ITEMS[k.ore].name.toLowerCase() + "?", [
+    { label: "Mine", main: true, run: function () {
+      ui.hideDialog();
+      if (you.mode === "board") setMode("walk");
+      you.busy = { kind: "mine", rock: rock, swings: Math.max(1, k.swings - Math.floor(level("mining") / 5)), timer: 0 };
+      you.vx = 0; you.vz = 0;
+      you.heading = Math.atan2(rock.x - you.x, rock.z - you.z);
+    } },
+    bye,
+  ]);
+}
+
+function mining(b, dt, time) {
+  you.person.armR.rotation.x = -2 + Math.abs(Math.sin(time * 5)) * 1.8;   // the pickaxe swings
+  b.timer += dt;
+  if (b.timer < 0.8) return;
+  b.timer = 0;
+  if (--b.swings > 0) return;
+  const k = ROCK_KINDS[b.rock.kind];
+  give(k.ore);
+  b.rock.emptyUntil = Date.now() + 60000;
+  placeRock(b.rock);
+  you.busy = null;
+  you.person.armR.rotation.x = 0;
+  gainXp("mining", k.xp);
+  ui.toast("You got " + ITEMS[k.ore].name.toLowerCase() + ".");
+}
+
+
+/* ===== Fishing =====
+   Stand by water with a pole, press F (or click the pole). You wait a few seconds; then you
+   catch something from FISH that your level allows. Better fish are rarer. */
+function startFishing() {
+  if (!save.inv.includes(null)) { ui.toast("Your backpack is full."); return; }
+  if (you.mount) { ui.toast("Get off first (F)."); return; }
+  if (you.mode === "board") setMode("walk");
+  you.vx = 0; you.vz = 0;
+  you.busy = { kind: "fish", timer: 0, wait: 3 + Math.random() * 4 };
+  ui.toast("Casting... wait for a bite.");
+}
+
+function fishing(b, dt, time) {
+  you.person.armR.rotation.x = -1.6 + Math.sin(time * 2) * 0.1;   // holding the pole out
+  b.timer += dt;
+  if (b.timer < b.wait) return;
+  const allowed = FISH.filter(function (f) { return level("fishing") >= f.level; });
+  let catchIt = allowed[0];
+  allowed.forEach(function (f) { if (Math.random() < 0.35) catchIt = f; });   // each better fish: a 35% chance
+  give(catchIt.item);
+  gainXp("fishing", catchIt.xp);
+  ui.toast("You caught a " + ITEMS[catchIt.item].name.replace("Raw ", "").toLowerCase() + "!");
+  you.busy = null;
+  you.person.armR.rotation.x = 0;
+}
+
+
+/* ===== Campfires: burn logs, cook fish ===== */
+function fireDialog(f) {
+  const logs = Object.keys(BURN_XP).filter(function (l) { return has(l); });
+  const raw = ["fish", "trout", "pike"].filter(function (r) { return has(r); });
+  const actions = [];
+  if (logs.length) actions.push({ label: "Burn a " + ITEMS[logs[logs.length - 1]].name.toLowerCase(), main: true, run: function () {
+    const log = logs[logs.length - 1];   // the best log you have
+    take(log, 1);
+    gainXp("firemaking", BURN_XP[log]);
+    ui.toast("The fire roars.");
+    fireDialog(f);
+  } });
+  if (raw.length) actions.push({ label: "Cook fish", main: !logs.length, run: function () {
+    const fish = raw[0];
+    take(fish, 1);
+    // Below Firemaking 10, a fish sometimes burns.
+    if (level("firemaking") < 10 && Math.random() < 0.3) ui.toast("Oops, burnt it.");
+    else { give("cooked"); ui.toast("Cooked! Click it to eat."); }
+    gainXp("firemaking", 15);
+    fireDialog(f);
+  } });
+  actions.push(bye);
+  ui.showDialog("Campfire", logs.length || raw.length ? "Warm. What will you put on it?" : "Warm. Bring logs to burn or fish to cook.", actions);
 }
 
 
@@ -273,23 +393,37 @@ export function plant() {
 // Clicking something in your backpack.
 export function useItem(thing) {
   if (thing === "sapling") plant();
-  else if (thing === "bread") { take("bread", 1); you.energy = 100; ui.toast("Fresh bread. Run energy full."); }
+  else if (thing === "bread" || thing === "cooked") { take(thing, 1); you.energy = 100; ui.toast("Tasty. Run energy full."); }
+  else if (BOARD_PARTS.includes(thing)) fitPart(thing);
+  else if (thing === "pole") { if (waterAhead()) startFishing(); else ui.toast("Face the water to fish."); }
+  else if (thing === "pickaxe") ui.toast("Click a rock to mine it.");
+  else if (ITEMS[thing]) ui.toast(ITEMS[thing].name + ": " + ITEMS[thing].about);
   else if (thing === "axe") ui.toast("Click a tree to cut it.");
   else if (thing === "log") ui.toast("A log. Build with it (C), or bring it to the baker.");
   else if (thing === "board") { if (you.mount) ui.toast("Get off first (F)."); else setMode(you.mode === "board" ? "walk" : "board"); }
 }
 
 
+// Fit a board part: it goes from your backpack onto your board, for good.
+function fitPart(thing) {
+  if (!has("board")) { ui.toast("You need a board to fit it to."); return; }
+  if (save.boardParts.includes(thing)) { ui.toast("Your board already has one."); return; }
+  take(thing, 1);
+  save.boardParts.push(thing);
+  store();
+  ui.toast(ITEMS[thing].name + " fitted! " + ITEMS[thing].about.replace("Board part: ", "").replace(" Click to fit it.", ""));
+}
+
+
 /* ===== Shopkeepers ===== */
 function shopkeeper(shop) {
   if (shop === "tools") {
-    if (has("axe")) ui.showDialog("Tool shop", "Mind your fingers with that axe. Got logs? Press C to build: ramps, rails, a wagon.", [bye]);
-    else ui.showDialog("Tool shop", "Need an axe? Borrow this one. Tools are for using.", [
-      { label: "Take the axe", main: true, run: function () {
-        if (give("axe")) { ui.toast("Got an axe"); ui.hideDialog(); } else ui.toast("Your backpack is full.");
-      } },
-      bye,
-    ]);
+    const actions = [];
+    if (!has("axe")) actions.push({ label: "Take an axe", main: true, run: function () { if (give("axe")) ui.toast("Got an axe"); shopkeeper("tools"); } });
+    if (!has("pickaxe")) actions.push({ label: "Take a pickaxe", run: function () { if (give("pickaxe")) ui.toast("Got a pickaxe"); shopkeeper("tools"); } });
+    actions.push(bye);
+    ui.showDialog("Tool shop", actions.length > 1 ? "Need tools? Borrow them. Tools are for using. Rocks are in the hills outside town." :
+      "Mind your fingers. Got materials? The Craft tab (C) makes board parts that make your board fast anywhere.", actions);
   } else if (shop === "bikes") {
     ui.showDialog("Bike shop", "Bikes lie all over town, free for anyone. Walk up, press F, ride. Leave it wherever you like: someone else will ride it next.", [bye]);
   } else if (shop === "bakery") {

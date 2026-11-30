@@ -15,7 +15,7 @@
 import { save, SKILLS, level, xpForLevel, BACKPACK_SLOTS, WAGON_SLOTS } from "./state.js";
 import { questBox, checkQuest } from "./quests.js";
 import { WATER_LEVEL, TOWN, heightAt, onRoad, surfaceAt } from "./land.js";
-import { ITEMS } from "./items.js";
+import { ITEMS, UNLOCKS } from "./items.js";
 import { CHUNK } from "./world.js";
 import { you } from "./you.js";
 import { useItem } from "./actions.js";
@@ -94,6 +94,8 @@ function refresh() {
     b.title = thing ? ITEMS[thing].name + ": " + ITEMS[thing].about : "Empty";
     b.setAttribute("aria-label", b.title);
   });
+  $("board-line").hidden = !save.boardParts.length;
+  $("board-line").textContent = "Board: " + save.boardParts.map(function (p) { return ITEMS[p].name; }).join(", ");
   $("wagon-line").hidden = !you.wagon;
   if (you.wagon) $("wagon-line").textContent = "Wagon: " + you.wagon.data.logs + " / " + WAGON_SLOTS + " logs";
 }
@@ -171,10 +173,26 @@ function drawSkills() {
     li.querySelector(".skill-name").textContent = SKILLS[skill];
     li.querySelector(".skill-level").textContent = "Level " + l;
     li.querySelector(".skill-bar span").style.width = Math.round((save.xp[skill] - from) / (to - from) * 100) + "%";
-    li.title = Math.floor(save.xp[skill]) + " XP, next level at " + to;
+    li.title = Math.floor(save.xp[skill]) + " XP, next level at " + to + ". Click to see what you unlock.";
+    li.className = "skill" + (skill === openSkill ? " open" : "");
+    li.addEventListener("click", function () { openSkill = openSkill === skill ? null : skill; drawSkills(); });
     list.appendChild(li);
+    // Clicked: what this skill unlocks, level by level. Ticked = you have it.
+    if (skill === openSkill) {
+      const more = document.createElement("li");
+      more.className = "unlocks";
+      more.innerHTML = "<p>" + Math.floor(save.xp[skill]) + " XP · next level at " + to + "</p>";
+      UNLOCKS[skill].forEach(function (u) {
+        const p = document.createElement("p");
+        p.textContent = (l >= u[0] ? "✓ " : "🔒 ") + "Level " + u[0] + ": " + u[1];
+        p.className = l >= u[0] ? "got" : "locked";
+        more.appendChild(p);
+      });
+      list.appendChild(more);
+    }
   });
 }
+let openSkill = null;   // the skill clicked open in the Skills tab
 
 
 

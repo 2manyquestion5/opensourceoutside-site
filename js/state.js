@@ -11,7 +11,9 @@
     save.wagons    wagons you built: { id, x, z, angle, logs }
     save.built     skate things you built: { id, type, x, z, angle }
     save.bikes     bikes you've ridden, where you left them: id → { x, z, angle, colour }
-    save.taken     ids of boards you picked up (so they don't lie there again)
+    save.taken     ids of boards and poles you picked up (so they don't lie there again)
+    save.boardParts  parts fitted to your board ("oak_deck", "bearings", "trucks", "soft_wheels")
+    save.fires     campfires you built: { id, x, z }
     save.xp        experience per skill
     save.quest     how far the baker's quest is (a step number)
 
@@ -32,8 +34,8 @@ function loadSave() {
   const fresh = {
     fixed: [], mapped: [], explored: [], cut: [], planted: [],
     inv: new Array(BACKPACK_SLOTS).fill(null),
-    wagons: [], built: [], bikes: {}, taken: [], nextId: 1,
-    xp: { skating: 0, biking: 0, running: 0, woodcutting: 0, planting: 0, fixing: 0 },
+    wagons: [], built: [], bikes: {}, taken: [], nextId: 1, boardParts: [], fires: [],
+    xp: { skating: 0, biking: 0, running: 0, woodcutting: 0, planting: 0, fixing: 0, mining: 0, fishing: 0, firemaking: 0 },
     quest: 0,
   };
   try {
@@ -93,6 +95,9 @@ export const SKILLS = {
   woodcutting: "Woodcutting",
   planting: "Planting",
   fixing: "Fixing",
+  mining: "Mining",
+  fishing: "Fishing",
+  firemaking: "Firemaking",
 };
 
 export function xpForLevel(level) { return Math.round(40 * Math.pow(level - 1, 2)); }

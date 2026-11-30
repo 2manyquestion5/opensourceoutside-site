@@ -162,10 +162,12 @@ const PINE = new THREE.ConeGeometry(1.1, 2.8, 6);
 const LEAFY = new THREE.IcosahedronGeometry(1.3, 0);
 export const ROCK = new THREE.DodecahedronGeometry(0.8, 0);
 
-export function buildTree(pine, size) {
+// crown: a colour for rare trees (oak, willow, maple, yew), which are always leafy.
+export function buildTree(pine, size, crown) {
   const tree = new THREE.Group();
   tree.add(part(TRUNK, "#6a4a32", 0, 0.7, 0));
-  tree.add(pine ? part(PINE, "#3f6b3e", 0, 2.6, 0) : part(LEAFY, "#5a8a42", 0, 2.4, 0));
+  if (crown) tree.add(part(LEAFY, crown, 0, 2.4, 0));
+  else tree.add(pine ? part(PINE, "#3f6b3e", 0, 2.6, 0) : part(LEAFY, "#5a8a42", 0, 2.4, 0));
   tree.scale.set(size, size, size);
   return tree;
 }
@@ -252,4 +254,43 @@ export function gableGeometry(width, depth, height) {
   shape.lineTo(-width / 2, 0);
   // "Extrude" pushes the flat triangle out into 3D, depth units deep, then centre it.
   return new THREE.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false }).translate(0, 0, -depth / 2);
+}
+
+
+/* --- A rock you can mine: a lumpy stone with coloured veins of ore (none for plain stone). --- */
+export function buildRock(colour, vein) {
+  const g = new THREE.Group();
+  g.add(part(new THREE.DodecahedronGeometry(0.9, 0), colour, 0, 0.5, 0));
+  if (vein) {
+    g.add(part(BOX(0.3, 0.2, 0.1), vein, 0.3, 0.8, 0.7));
+    g.add(part(BOX(0.2, 0.3, 0.1), vein, -0.4, 0.5, 0.75));
+    g.add(part(BOX(0.1, 0.2, 0.3), vein, 0.8, 0.5, 0));
+  }
+  return g;
+}
+
+/* --- A campfire: a ring of stones, crossed logs, and flames (game.js makes them flicker). --- */
+export function buildFire() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2;
+    g.add(part(BOX(0.25, 0.2, 0.25), "#8a8494", Math.cos(a) * 0.6, 0.1, Math.sin(a) * 0.6));
+  }
+  g.add(part(BOX(0.9, 0.12, 0.15), "#6a4a32", 0, 0.12, 0).rotateY(0.6));
+  g.add(part(BOX(0.9, 0.12, 0.15), "#6a4a32", 0, 0.12, 0).rotateY(-0.6));
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 5), new THREE.MeshBasicMaterial({ color: "#ff9a3a" }));
+  flame.position.y = 0.55;
+  const core = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 5), new THREE.MeshBasicMaterial({ color: "#ffe07a" }));
+  core.position.y = 0.4;
+  g.add(flame, core);
+  g.userData.flames = [flame, core];
+  return g;
+}
+
+/* --- A fishing pole lying on the ground. --- */
+export function buildPole() {
+  const g = new THREE.Group();
+  g.add(part(new THREE.CylinderGeometry(0.03, 0.05, 2.2, 5).rotateZ(Math.PI / 2), "#8a6a4a", 0, 0.06, 0));
+  g.add(part(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 8).rotateX(Math.PI / 2), "#3a3440", -0.6, 0.08, 0.08));
+  return g;
 }

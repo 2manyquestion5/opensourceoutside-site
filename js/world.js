@@ -18,7 +18,8 @@ import {
   WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, inCity, hash, noise, smoothstep01,
   landHeight, roadCell, roadQuery, heightAt, standHeight, skatePark,
 } from "./land.js";
-import { part, BOX, ROCK, buildItem, buildTree, buildStump, brickTexture, buildBike, buildBoard, buildWagon } from "./shapes.js";
+import { part, BOX, ROCK, buildItem, buildTree, buildStump, brickTexture, buildBike, buildBoard, buildWagon, buildRock, buildFire, buildPole } from "./shapes.js";
+import { TREE_KINDS, ROCK_KINDS } from "./items.js";
 import { save, store, level } from "./state.js";
 import { makeObstacle, addObstacle, removeChunkObstacles, TYPES } from "./obstacles.js";
 import { spawnCreature, removeChunkCreatures } from "./creatures.js";
@@ -31,7 +32,9 @@ export const items = new Map();        // item id → { id, type, x, z, turn, gr
 export const trees = new Map();        // tree id → { id, x, z, pine, size, group, chunk }
 export const clickables = new Set();
 export const bikes = new Map();        // bike id → { id, x, z, angle, colour, group }
-export const boards = new Map();       // board id → { id, x, z, group } (boards lying around)
+export const boards = new Map();       // things lying around to pick up: id → { id, item ("board"/"pole"), x, z, group }
+export const rocks = new Map();        // rock id → { id, kind, x, z, group, chunk, emptyUntil }
+export const fires = new Map();        // campfire id → { data, group }
 export const wagons = new Map();       // wagon id → { data (from save.wagons), group }
 export const built = new Map();        // built id → obstacle
 export const groundMeshes = [];
@@ -219,6 +222,7 @@ function buildChunk(cx, cz) {
 
   // --- Trees and rocks: tried at 60 spots, kept where the land suits them. Not in the city. ---
   const chunkTrees = [];
+  const chunkRocks = [];
   for (let i = 0; i < 60; i++) {
     const x = x0 + hash(cx * 61 + i, cz * 37) * CHUNK;
     const z = z0 + hash(cz * 59 + i, cx * 41) * CHUNK;
@@ -228,10 +232,42 @@ function buildChunk(cx, cz) {
     if (h > 9 && hash(i, cx + cz) > 0.7) {
       group.add(part(ROCK, "#8b8299", x, h + 0.3, z).rotateY(i));
     } else if (h < 22 && (forest > 0.55 || hash(i, cz) > 0.93)) {
-      const tree = { id: "t:" + key + ":" + i, x: x, z: z, pine: h > 5 || hash(i, cx) > 0.6, size: 0.8 + hash(i, i) * 0.6, group: null, chunk: group };
+      // Most trees are normal. A few are rare: oak anywhere, willow by the water, maple up high, golden yew almost never.
+      const roll = hash(i * 7, cx * 13 + cz);
+      let kind = "normal";
+      if (roll < 0.004) kind = "yew";
+      else if (h > 4 && roll < 0.06) kind = "maple";
+      else if (h < 1.6 && roll < 0.3) kind = "willow";
+      else if (roll < 0.14) kind = "oak";
+      const tree = { id: "t:" + key + ":" + i, kind: kind, x: x, z: z, pine: h > 5 || hash(i, cx) > 0.6, size: 0.8 + hash(i, i) * 0.6, group: null, chunk: group };
       trees.set(tree.id, tree);
       placeTree(tree);
       chunkTrees.push(tree.id);
+    }
+  }
+
+  // --- Rocks to mine, in the hills: plain stone, copper, and iron higher up. ---
+  for (let i = 0; i < 5; i++) {
+    const x = x0 + 3 + hash(cx * 71 + i, cz * 3) * 26;
+    const z = z0 + 3 + hash(cz * 73 + i, cx * 5) * 26;
+    const h = heightAt(x, z);
+    if (h < 2.5 || inCity(x, z) || roadQuery(x, z).dist < 6 || hash(i * 3, cx + cz * 7) > 0.5) continue;
+    const r = hash(i * 11, cx * 3 + cz);
+    const kind = h > 6 && r < 0.4 ? "iron" : r < 0.45 ? "copper" : "stone";
+    const rock = { id: "r:" + key + ":" + i, kind: kind, x: x, z: z, group: null, chunk: group, emptyUntil: 0 };
+    rocks.set(rock.id, rock);
+    placeRock(rock);
+    chunkRocks.push(rock.id);
+  }
+
+  // --- Now and then a fishing pole left on the shore. ---
+  for (let i = 0; i < 6; i++) {
+    const x = x0 + hash(cx * 91 + i, cz) * CHUNK, z = z0 + hash(cz * 93 + i, cx) * CHUNK;
+    const h = heightAt(x, z);
+    const id = "pole:" + key;
+    if (h > 0.2 && h < 0.9 && hash(cx * 97, cz * 89) < 0.25 && !save.taken.includes(id)) {
+      addBoard({ id: id, item: "pole", x: x, z: z }, group);
+      break;
     }
   }
 
@@ -265,7 +301,7 @@ function buildChunk(cx, cz) {
   });
 
   scene.add(group);
-  chunks.set(key, { group: group, ground: ground, roads: roadMeshes, items: chunkItems, trees: chunkTrees });
+  chunks.set(key, { group: group, ground: ground, roads: roadMeshes, items: chunkItems, trees: chunkTrees, rocks: chunkRocks });
 }
 
 // A road piece becomes a ribbon: two corners per point, left and right of the centre line.
@@ -321,7 +357,8 @@ function buildRoadPiece(piece, group, key) {
 export function placeTree(tree) {
   if (tree.group) { tree.chunk.remove(tree.group); clickables.delete(tree.group); }
   const cut = save.cut.includes(tree.id);
-  tree.group = cut ? buildStump() : buildTree(tree.pine, tree.size);
+  const kind = TREE_KINDS[tree.kind];
+  tree.group = cut ? buildStump() : buildTree(tree.pine, tree.size * (kind.size || 1), kind.crown);
   tree.group.position.set(tree.x, heightAt(tree.x, tree.z), tree.z);
   if (!cut) {
     tree.group.traverse(function (o) { o.userData.thing = { kind: "tree", id: tree.id }; });
@@ -352,6 +389,7 @@ function removeChunk(key) {
   boards.forEach(function (b, id) { if (b.group.parent === chunk.group) { clickables.delete(b.group); boards.delete(id); } });
   chunk.items.forEach(function (id) { clickables.delete(items.get(id).group); items.delete(id); });
   chunk.trees.forEach(function (id) { clickables.delete(trees.get(id).group); trees.delete(id); });
+  chunk.rocks.forEach(function (id) { clickables.delete(rocks.get(id).group); rocks.delete(id); });
   // Free memory on the graphics card (shared shapes and materials are kept).
   chunk.ground.geometry.dispose();
   chunk.ground.material.dispose();
@@ -439,11 +477,13 @@ export function loadSavedBikes() {
   });
 }
 
+// Things lying around to pick up: a skateboard, or (item "pole") a fishing pole.
 export function addBoard(rec, parent) {
-  rec.group = buildBoard();
+  rec.item = rec.item || "board";
+  rec.group = rec.item === "pole" ? buildPole() : buildBoard();
   rec.group.position.set(rec.x, standHeight(rec.x, rec.z), rec.z);
   rec.group.rotation.y = hash(Math.floor(rec.x), 3) * 6;
-  rec.group.traverse(function (m) { m.userData.thing = { kind: "board", id: rec.id }; });
+  rec.group.traverse(function (m) { m.userData.thing = { kind: "board", id: rec.id }; });   // "board" = any pickup
   (parent || scene).add(rec.group);
   clickables.add(rec.group);
   boards.set(rec.id, rec);
@@ -486,7 +526,45 @@ export function addBuilt(data) {
   return o;
 }
 
+/* ===== Rocks: full or empty (an empty rock refills after a minute; that isn't saved) ===== */
+export function placeRock(rock) {
+  if (rock.group) { rock.chunk.remove(rock.group); clickables.delete(rock.group); }
+  const k = ROCK_KINDS[rock.kind];
+  const empty = Date.now() < rock.emptyUntil;
+  rock.group = buildRock(empty ? "#5a5660" : k.colour, empty ? null : k.vein);
+  rock.group.position.set(rock.x, heightAt(rock.x, rock.z) - 0.2, rock.z);
+  rock.group.traverse(function (m) { m.userData.thing = { kind: "rock", id: rock.id }; });
+  clickables.add(rock.group);
+  rock.chunk.add(rock.group);
+}
+
+// Every few seconds: rocks whose minute is up get their ore back.
+export function refillRocks() {
+  rocks.forEach(function (r) { if (r.emptyUntil && Date.now() >= r.emptyUntil) { r.emptyUntil = 0; placeRock(r); } });
+}
+
+
+/* ===== Campfires ===== */
+export function addFire(data) {
+  const group = buildFire();
+  group.position.set(data.x, standHeight(data.x, data.z), data.z);
+  group.traverse(function (m) { m.userData.thing = { kind: "fire", id: data.id }; });
+  scene.add(group);
+  clickables.add(group);
+  fires.set(data.id, { data: data, group: group });
+}
+
+// Flames flicker: they change height a little every frame.
+export function updateFires(time) {
+  fires.forEach(function (f, id) {
+    f.group.userData.flames.forEach(function (fl, i) {
+      fl.scale.y = 0.8 + Math.sin(time * 9 + i * 2 + id.length) * 0.25;
+    });
+  });
+}
+
 export function loadYourThings() {
+  save.fires.forEach(addFire);
   save.wagons.forEach(addWagon);
   save.built.forEach(addBuilt);
   loadSavedBikes();
