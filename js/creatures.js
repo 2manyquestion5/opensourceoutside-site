@@ -28,6 +28,8 @@ export const MOUNTS = {
   // (see you.js flyAircraft). They land by themselves when they reach the ground.
   balloon: { name: "hot air balloon", top: 7, grass: 7, push: 3, friction: 0.5, seat: 0.9, jump: 0, trick: null, fly: true, climb: 3.5, sink: 0.8 },
   plane:   { name: "little plane", top: 12, grass: 12, push: 5, friction: 0.4, seat: 0.45, jump: 0, trick: null, fly: true, climb: 5, sink: 2.5 },
+  // A blimp is slow and gentle: it steers like the plane but climbs and sinks like the balloon.
+  blimp:   { name: "blimp", top: 6, grass: 6, push: 2.5, friction: 0.6, seat: 0.9, jump: 0, trick: null, fly: true, climb: 2.2, sink: 0.5 },
   // A pigeon is quick to turn and speed up, climbs well, but isn't as fast as the plane.
   pigeon:  { name: "pigeon", top: 9, grass: 9, push: 7, friction: 0.8, seat: 0.85, jump: 0, trick: null, fly: true, climb: 4, sink: 1.5 },
 };

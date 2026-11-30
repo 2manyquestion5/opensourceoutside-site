@@ -245,7 +245,7 @@ export function parkNear(x, z) {
 }
 
 /* --- Airstrips ---
-   Some cells get a small, level airstrip up on a mountain. Like the skate parks, it's decided per
+   Some cells get a small, level airstrip on a meadow or a mountain top. Like the skate parks, it's decided per
    cell from the hash, so the same cells always have one, and heightAt flattens the ground for it. */
 const AIRPORT_HALF = 8;   // the flat square is 16 × 16
 const airportCache = new Map();
@@ -253,7 +253,7 @@ export function airportAt(i, j) {
   const key = i + "," + j;
   if (airportCache.has(key)) return airportCache.get(key);
   let site = null;
-  if (hash(i * 53 + 9, j * 59 + 21) < 0.12) {
+  if (hash(i * 53 + 9, j * 59 + 21) < 0.6) {
     // Try a few spots in the cell; take the first that's a fair, level mountain top.
     for (let k = 0; k < 4 && !site; k++) {
       const x = OX + (i + 0.5) * CELL + (hash(i * 3 + k, j * 5 + 1) - 0.5) * 16;
@@ -265,9 +265,10 @@ export function airportAt(i, j) {
   return site;
 }
 
-// Is this a mountain top that's fairly level, clear of roads, railways and skate parks?
+// Is this a fairly level spot (a mountain top or a meadow), clear of the city, roads, railways and
+// skate parks? Small airports used to be mountain tops only, which made them very rare.
 function airportFits(x, z) {
-  if (mountainMask(x, z) < 0.5 || inCity(x, z)) return false;
+  if (inCity(x, z)) return false;
   let lo = Infinity, hi = -Infinity;
   for (let i = -2; i <= 2; i++) {
     for (let j = -2; j <= 2; j++) {
@@ -278,7 +279,7 @@ function airportFits(x, z) {
       if (roadQuery(px, pz).dist < 18 || railQuery(px, pz).dist < 18 || parkNear(px, pz)) return false;
     }
   }
-  return lo > WATER_LEVEL + 5 && hi - lo < 5;   // high enough to be a mountain, and not too bumpy to flatten
+  return lo > WATER_LEVEL + 2 && hi - lo < 5;   // dry, and not too bumpy to flatten
 }
 
 // The airstrip near (x, z), if any (checks this cell and its neighbours).

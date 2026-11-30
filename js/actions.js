@@ -46,9 +46,9 @@ const CREW_LINES = [
 ];
 
 // The kinds of flyer, and what each is called in the ride dialog.
-const FLYER_NAMES = { plane: "Little plane", balloon: "Hot air balloon", pigeon: "Pigeon" };
+const FLYER_NAMES = { plane: "Little plane", balloon: "Hot air balloon", blimp: "Blimp", pigeon: "Pigeon" };
 // What the F hint says next to each kind of flyer.
-const FLYER_HINTS = { plane: "Get in the little plane", balloon: "Get in the hot air balloon", pigeon: "Hop on the pigeon" };
+const FLYER_HINTS = { plane: "Get in the little plane", balloon: "Get in the hot air balloon", blimp: "Get in the blimp", pigeon: "Hop on the pigeon" };
 
 const bye = { label: "Bye", run: function () { ui.hideDialog(); } };
 
@@ -93,7 +93,7 @@ function nearby() {
   boards.forEach(function (b) { add("board", b, b.x, b.z, "Pick up the " + ITEMS[b.item].name.toLowerCase()); });
   wagons.forEach(function (w) { if (you.wagon !== w) add("wagon", w, w.group.position.x, w.group.position.z, you.mount ? "Hook on the wagon" : "Wagon"); });
   // Riding and picking up come first; a wagon only when nothing else is close.
-  const rank = { bike: 0, creature: 0, board: 0, balloon: 0, plane: 0, pigeon: 0, wagon: 1 };
+  const rank = { bike: 0, creature: 0, board: 0, balloon: 0, plane: 0, blimp: 0, pigeon: 0, wagon: 1 };
   return list.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || a.d - b.d; });
 }
 

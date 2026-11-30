@@ -191,7 +191,7 @@ export function jump() {
   if (you.mode === "board") { you.vy = 6.5 + level("skating") * 0.05 + (part("oak_deck") ? 1.5 : 0); you.trick = "kickflip"; }
   else if (you.mode === "ride") {
     const s = you.mount.stats;
-    you.vy = s.jump + (you.mount.kind === "bike" ? level("biking") * 0.05 : 0);
+    you.vy = s.jump + (you.mount.kind === "bike" ? level("biking") * 0.05 : level("animals") * 0.05);
     you.trick = you.mount.kind === "bike" ? (speed > 4 && !you.wagon ? "tailwhip" : "bunny hop") : s.trick;
   } else { you.vy = 5.5; you.trick = null; }
   you.air = 0.001;
@@ -253,7 +253,9 @@ function handling(smooth, depth) {
   } else if (you.mode === "ride") {
     const s = you.mount.stats;
     const bike = you.mount.kind === "bike";
-    top = (smooth ? s.top : s.grass) + (bike ? level("biking") * 0.3 : 0);
+    // Levels help: biking on a bike, animals on animals and people, flying in the air.
+    const skillBonus = bike ? level("biking") * 0.3 : s.fly ? level("flying") * 0.15 : level("animals") * 0.1;
+    top = (smooth ? s.top : s.grass) + skillBonus;
     if (you.wagon) top *= 0.8;
     push = s.push;
     friction = bike && !smooth ? 2.5 : s.friction;
@@ -338,6 +340,7 @@ export function updateYou(dt, time, camYaw) {
   const dist = speed * dt;
   if (you.mode === "board" && smooth && you.air === 0) trickleXp("skating", dist * 0.3);
   if (you.mode === "ride" && you.mount.kind === "bike" && you.air === 0) trickleXp("biking", dist * 0.25);
+  if (you.mode === "ride" && !you.mount.stats.fly && you.mount.kind !== "bike" && you.air === 0) trickleXp("animals", dist * 0.3);
   if (you.running) trickleXp("running", dist * 0.5);
 
   // --- The ground, and flying off it ---
@@ -421,9 +424,12 @@ function isFlying() {
 function flyAircraft(dt, groundY) {
   const s = you.mount.stats;
   const floor = Math.max(0, 0.5 - groundY);   // never lower than just above the water or ground
-  let rate = -s.sink;
-  if (held.has(" ")) rate = s.climb;
-  else if (held.has("shift")) rate = -s.climb;
+  const fl = level("flying");
+  const climb = s.climb * (1 + fl * 0.02);               // each level climbs a bit faster
+  let rate = -s.sink * Math.max(0.4, 1 - fl * 0.02);     // and sinks a bit slower
+  if (held.has(" ")) rate = climb;
+  else if (held.has("shift")) rate = -climb;
+  if (you.air > 0.6) trickleXp("flying", dt * 2.5);      // time in the air is what trains Flying
   you.air = Math.min(60, Math.max(floor, you.air + rate * dt));
   if (you.roll !== null) {
     you.roll += dt;   // a barrel roll takes one second
@@ -452,7 +458,7 @@ function land() {
   if (you.trick) {
     ui.toast(you.trick.charAt(0).toUpperCase() + you.trick.slice(1) + " landed!");
     const big = you.trick === "360 flip" || you.trick === "frontside air";
-    const skill = you.mode === "board" ? "skating" : (you.mode === "ride" && you.mount.kind === "bike" ? "biking" : null);
+    const skill = you.mode === "board" ? "skating" : (you.mode === "ride" ? (you.mount.kind === "bike" ? "biking" : "animals") : null);
     if (skill) gainXp(skill, you.trick === "bunny hop" ? 5 : big ? 30 : 15);
   }
   you.trick = null;

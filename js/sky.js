@@ -2,8 +2,8 @@
   sky.js: the fun bits in the sky and on the ground. Nothing is saved: the places come from the
   map (the same cells always have the same things), and what's flying is worked out from the clock.
 
-    Airstrips      some mountain cells (airportAt in land.js) get a small airstrip with two parked
-                   planes, a windsock, and a plane that flies round and lands there.
+    Airstrips      small airports (airportAt in land.js) on meadows and mountain tops: two parked
+                   planes, a windsock, and a plane that a pilot flies round and lands there.
     Balloons       some cells get a hot air balloon. Most are flown by a pilot: they take off, circle,
                    and land near you. Once one is on the ground, anyone can get in.
     Rings          eight gold rings in the air round town. Fly through one to turn it green.
@@ -11,12 +11,11 @@
     Birds          a little flock circling high over town (scenery only).
     Pigeons        big friendly pigeons, in flocks of two or three: on the town square and in lots of
                    cells. They're flyers too: get on, flap up with Space, glide down with Shift.
-    Beacons        a light pillar over every plane and balloon you can get in (a small floating gem
-                   over a pigeon), so they're easy to spot from far away.
-    Near town       two balloons and two planes are always parked just outside the city, so there
-                   is something to fly close to where you start.
+    Blimps         big slow airships, like balloons but they steer. Some are flown by a pilot.
+    Pilots         planes, balloons and blimps that are flying have a person at the controls. They
+                   take off, circle, land, and then climb out so anyone can get in.
 
-  Flyers (balloons, planes and pigeons) are riding things: F or click to get in. Space climbs, Shift comes
+  Flyers (balloons, planes, blimps and pigeons) are riding things: F or click to get in. Space climbs, Shift comes
   down, Z does a barrel roll in a plane, and F in the air bails you out under a parachute. The riding
   itself is in you.js, and the numbers are in creatures.js (MOUNTS).
 
@@ -25,17 +24,18 @@
 */
 
 import * as THREE from "../vendor/three.module.js";
-import { WATER_LEVEL, TOWN, CITY_RADIUS, CELL, OX, OZ, airportAt, flatAreaNear, inCity, mountainMask, hash, heightAt, roadQuery, railQuery } from "./land.js";
+import { WATER_LEVEL, TOWN, CELL, OX, OZ, airportAt, flatAreaNear, inCity, mountainMask, hash, heightAt, roadQuery, railQuery } from "./land.js";
 import { part, BOX, buildBike, buildBoard, buildPerson, swing } from "./shapes.js";
+import { MOUNTS } from "./creatures.js";
 import { scene, clickables, blocked } from "./world.js";
+import { gainXp } from "./state.js";
 
-export const flyers = new Map();   // id → { id, kind ("balloon", "plane" or "pigeon"), x, z, heading, group, ridden, alt, ... }
+export const flyers = new Map();   // id → { id, kind ("balloon", "plane", "blimp" or "pigeon"), x, z, heading, group, ridden, alt, ... }
 const birds = [];                   // { group, left, right }
 const spinners = [];                // functions that take the time and turn a propeller or windsock
 const rings = [];                   // { mesh, x, y, z, passed }
 const scenery = [];                 // functions (time) → void, for the riders on the square
 const grown = new Set();            // the cells that have already had their airstrips and balloons added
-const beacons = [];                  // { f, group, gem, base }: the light pillars (see addBeacon)
 const COLOURS = ["#e0503a", "#f5dd86", "#3f68b0", "#c8503a", "#8a6a8a", "#4a9a5a"];
 let ringsPassed = 0;
 
@@ -69,6 +69,27 @@ function buildPlane(colour) {
   g.add(prop);
   spinners.push(function (t) { prop.rotation.z = t * 25; });
   g.scale.setScalar(0.45);
+  return g;
+}
+
+// A blimp: a long see-through-free envelope with tail fins, a gondola underneath and a propeller at
+// the back. Nose is +z. Like the balloon, its origin is on the ground and the gondola floor is at 0,
+// so `seat` in creatures.js (0.9) puts the rider's feet on top of the gondola.
+function buildBlimp(colour) {
+  const g = new THREE.Group();
+  g.add(part(BOX(1.3, 0.8, 2.6), "#8a6a4a", 0, 0.5, 0));                                        // gondola
+  g.add(part(BOX(1.0, 0.3, 0.1), "#cfe6f2", 0, 0.65, 1.31));                                    // its windscreen
+  [[-0.5, 0.9], [0.5, 0.9], [-0.5, -0.9], [0.5, -0.9]].forEach(function (c) {
+    g.add(part(BOX(0.05, 1.5, 0.05), "#3a2a20", c[0], 1.55, c[1]));                             // ropes up to the envelope
+  });
+  const bag = part(new THREE.SphereGeometry(1, 16, 10), colour, 0, 3.6, 0);                     // the envelope, stretched long
+  bag.scale.set(1.9, 1.9, 5);
+  g.add(bag);
+  g.add(part(BOX(0.12, 2.6, 1.6), "#f0ece4", 0, 3.6, -4.2));                                    // tail fins: up, down, left, right
+  g.add(part(BOX(2.6, 0.12, 1.6), "#f0ece4", 0, 3.6, -4.2));
+  const prop = part(BOX(0.12, 1.2, 0.08), "#3a3440", 0, 0.5, -1.4);                             // propeller
+  g.add(prop);
+  spinners.push(function (t) { prop.rotation.z = t * 18; });
   return g;
 }
 
@@ -138,7 +159,8 @@ function buildRider(kind) {
 // Put a flyer in the world. It's in the scene (not a chunk), so it stays put once made.
 // `extra` adds the pilot details for flying NPCs (see updatePilot).
 function addFlyer(kind, id, x, z, colour, extra) {
-  const group = kind === "plane" ? buildPlane(colour) : kind === "pigeon" ? buildPigeon() : buildBalloon(colour);
+  const group = kind === "plane" ? buildPlane(colour) : kind === "pigeon" ? buildPigeon() :
+    kind === "blimp" ? buildBlimp(colour) : buildBalloon(colour);
   group.position.set(x, heightAt(x, z), z);
   group.traverse(function (o) { o.userData.thing = { kind: kind, id: id }; });
   scene.add(group);
@@ -147,8 +169,27 @@ function addFlyer(kind, id, x, z, colour, extra) {
     alt: 0, npc: false, landed: true }, extra || {});
   flyers.set(id, f);
   if (kind === "pigeon") animatePigeon(f);
-  addBeacon(f);
+  if (f.npc) addPilot(f);
   return f;
+}
+
+// A person at the controls of a flyer that's flown by a pilot. The flyer's group is shrunk for
+// planes (see buildPlane), so the pilot is scaled back up by the same amount. The pilot is shown
+// while the flyer is being flown and hops out (is hidden) once someone else takes it over.
+const PILOT_LOOKS = [
+  { body: "#c8503a", legs: "#2b2440", cap: "#3a3440" }, { body: "#3f68b0", legs: "#c8b890", cap: "#e0c070" },
+  { body: "#4a9a5a", legs: "#2b2440", cap: "#f0ece4", skin: "#a8724c" }, { body: "#8a6a8a", legs: "#5a4a50", cap: "#4a4a5a", skin: "#6a4a32" },
+];
+function addPilot(f) {
+  const look = PILOT_LOOKS[Math.floor(hash(Math.floor(f.x), Math.floor(f.z)) * PILOT_LOOKS.length)];
+  const pilot = buildPerson(look);
+  const k = 1 / f.group.scale.x;                     // 1 normally, bigger for the shrunk plane
+  pilot.group.scale.setScalar(k);
+  pilot.group.position.y = MOUNTS[f.kind].seat * k;  // feet at the same height the player's would be
+  pilot.armL.rotation.x = -0.9;
+  pilot.armR.rotation.x = -0.9;
+  f.group.add(pilot.group);
+  f.pilot = pilot.group;
 }
 
 // A pigeon flaps while someone's riding it (or it's falling after a bail-out), and the rest of the
@@ -169,38 +210,6 @@ function animatePigeon(f) {
       p.head.position.y = 1.0 - peck * 0.25;
     }
   });
-}
-
-/* ===== Beacons: how you find a plane or a balloon =====
-   A thin see-through pillar of light over each plane and balloon you could get in right now, with a
-   spinning gem on top. They ignore the fog, so you can see them from far away, over trees and hills.
-   Pigeons get just a small gem. The pillar's colour matches the icon on the minimap and the map. */
-const BEACON_COLOURS = { plane: "#ffffff", balloon: "#ff7a59", pigeon: "#c4b5fd" };
-const beaconMaterials = {};   // one material per kind, shared by every beacon
-function beaconMaterial(kind, see) {
-  const key = kind + see;
-  if (!beaconMaterials[key]) {
-    beaconMaterials[key] = new THREE.MeshBasicMaterial({ color: BEACON_COLOURS[kind], fog: false,
-      transparent: see < 1, opacity: see, depthWrite: see === 1 });
-  }
-  return beaconMaterials[key];
-}
-
-function addBeacon(f) {
-  const tall = f.kind !== "pigeon";
-  const height = tall ? 60 : 3.2;                      // how high the gem floats above the ground
-  const group = new THREE.Group();
-  if (tall) {
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, height, 6), beaconMaterial(f.kind, 0.35));
-    pillar.position.y = height / 2;
-    group.add(pillar);
-  }
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(tall ? 0.7 : 0.35), beaconMaterial(f.kind, 1));
-  gem.position.y = height;
-  group.add(gem);
-  group.visible = false;
-  scene.add(group);
-  beacons.push({ f: f, group: group, gem: gem, base: height });
 }
 
 // Can you get in this flyer right now? Not if someone's in it, if a pilot is still flying it,
@@ -257,6 +266,14 @@ function addFlock(key, cx, cz, n) {
   }
 }
 
+// A blimp spot in a cell, or null. Rarer than balloons (about one cell in eight), and needs room.
+function blimpSpot(i, j) {
+  if (hash(i * 61 + 2, j * 67 + 5) > 0.12) return null;
+  const x = OX + (i + 0.5) * CELL + (hash(i * 71 + 1, j * 73) - 0.5) * 16;
+  const z = OZ + (j + 0.5) * CELL + (hash(i * 79, j * 83 + 2) - 0.5) * 16;
+  return okSpot(x, z) ? { x: x, z: z } : null;
+}
+
 // A flock's spot in a cell, or null. Roughly one cell in three has one.
 function flockSpot(i, j) {
   if (hash(i * 53 + 7, j * 59 + 11) > 0.33) return null;
@@ -287,6 +304,19 @@ export function growSky(px, pz) {
           });
         } else {
           addFlyer("balloon", "b:" + key, spot.x, spot.z, colour);   // tied down, anyone can get in
+        }
+      }
+      const blimp = blimpSpot(i, j);
+      if (blimp) {
+        const colour = COLOURS[Math.floor(hash(i * 9 + 4, j * 3 + 8) * COLOURS.length)];
+        if (hash(i * 13 + 7, j * 17 + 3) < 0.8) {
+          // Most blimps have a pilot: big slow circles, then down to the ground for a while.
+          addFlyer("blimp", "m:" + key, blimp.x, blimp.z, colour, {
+            npc: true, landed: false, hx: blimp.x, hz: blimp.z, cruise: 34, orbit: 45,
+            period: 170, speed: 0.04, offset: hash(i * 19, j * 23) * 170,
+          });
+        } else {
+          addFlyer("blimp", "m:" + key, blimp.x, blimp.z, colour);   // moored: anyone can get in
         }
       }
       const flock = flockSpot(i, j);
@@ -322,29 +352,10 @@ function buildScenicRiders() {
   });
 }
 
-// Two balloons and two planes parked just outside the city, in fixed directions, so there's always
-// something to fly close to the start. Each one looks outward from the city edge for the first
-// spot that suits it (dry, off roads and railways), the same test balloons use everywhere else.
-function buildNearTown() {
-  [["balloon", 0.6, "#e0503a"], ["balloon", 3.4, "#3f68b0"], ["plane", 1.9, "#e0503a"], ["plane", 4.6, "#f5dd86"]].forEach(function (w, n) {
-    for (let r = CITY_RADIUS + 12; r < CITY_RADIUS + 120; r += 6) {
-      for (let da = 0; da < 0.8; da += 0.1) {
-        const x = TOWN.x + Math.cos(w[1] + da) * r, z = TOWN.z + Math.sin(w[1] + da) * r;
-        if (!okSpot(x, z)) continue;
-        const f = addFlyer(w[0], "town:" + n, x, z, w[2]);
-        f.heading = w[1];
-        f.group.rotation.y = w[1];
-        return;
-      }
-    }
-  });
-}
-
 // Build the things that are always in the same place round town. Called once from game.js.
 export function buildSky() {
   buildRings();
   buildScenicRiders();
-  buildNearTown();
   // Two pairs of pigeons on the square, so there's always one to try close to where you start.
   [[15, 15], [16.5, 14], [-15, -14], [-14, -16]].forEach(function (p, n) {
     const x = TOWN.x + p[0], z = TOWN.z + p[1];
@@ -377,7 +388,18 @@ function updatePilot(f, time) {
   f.alt = alt;
   f.landed = alt < 0.6;
   f.group.position.set(f.x, heightAt(f.x, f.z) + alt, f.z);
-  if (f.kind === "plane") f.group.rotation.y = -a;   // nose along the circle
+  if (f.kind === "plane") {
+    // Nose along the circle when it's out flying, but lined up with the runway (north–south, so
+    // yaw 0) near the ground: `turn` goes from 0 (runway) to 1 (circle) as it climbs away.
+    const turn = Math.min(1, Math.max(0, (s - 0.1) / 0.4));
+    let d = -a - 0;                                   // how far the circle's heading is from the runway's
+    d = Math.atan2(Math.sin(d), Math.cos(d));         // the short way round
+    f.group.rotation.y = d * turn;
+    f.heading = f.group.rotation.y;
+  } else if (f.kind === "blimp") {
+    f.group.rotation.y = -a;                          // nose along the circle
+    f.heading = -a;
+  }
 }
 
 // Every frame. Returns a short message when something happens (a ring flown through), else null.
@@ -388,6 +410,7 @@ export function updateSky(time, dt, rider) {
 
   const px = rider.person.group.position.x, pz = rider.person.group.position.z;
   flyers.forEach(function (f) {
+    if (f.pilot) f.pilot.visible = f.npc && !f.ridden;   // the pilot climbs out when you take over
     if (f.ridden) return;
     if (f.npc) {
       // Pilots are only worked out when they're near enough to see.
@@ -410,19 +433,10 @@ export function updateSky(time, dt, rider) {
         r.mesh.material.color.set("#58d68d");
         ringsPassed++;
         news = "Through the ring! " + ringsPassed + " of " + rings.length;
+        gainXp("flying", 25);
       }
     });
   }
-
-  // Beacons: shown over anything you could get in right now. The gem spins and bobs.
-  beacons.forEach(function (b) {
-    const show = canRide(b.f);
-    b.group.visible = show;
-    if (!show) return;
-    b.group.position.copy(b.f.group.position);
-    b.gem.rotation.y = time * 2;
-    b.gem.position.y = b.base + Math.sin(time * 2 + b.f.x) * 0.3;
-  });
 
   birds.forEach(function (b, k) {
     const a = time * 0.2 + k * 1.05;   // where it is round the circle
