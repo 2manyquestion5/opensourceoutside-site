@@ -244,6 +244,24 @@ export function parkNear(x, z) {
   return null;
 }
 
+/* --- Railways ---
+   Long straight lines run east–west and north–south over the whole world, one every RAIL_EVERY
+   road cells. They lie on cell borders, where roads cross them at right angles. A railway wants
+   the same calm height as a road (roadLevel), so it makes cuttings through hills and bridges
+   over water. Both directions use the same formula of (x, z), so where two lines cross they agree. */
+export const RAIL_EVERY = 6;
+export const RAIL_HALF_WIDTH = 1.2;
+export function railLineZ(m) { return OZ + (3 + RAIL_EVERY * m) * CELL; }   // the z of east–west line number m
+export function railLineX(n) { return OX + (3 + RAIL_EVERY * n) * CELL; }   // the x of north–south line number n
+export function railLevel(x, z) { return roadLevel(x, z) + 0.15; }
+
+// The nearest railway to (x, z): how far away, and how high the rails are there.
+export function railQuery(x, z) {
+  const dz = Math.abs(z - railLineZ(Math.round(((z - OZ) / CELL - 3) / RAIL_EVERY)));
+  const dx = Math.abs(x - railLineX(Math.round(((x - OX) / CELL - 3) / RAIL_EVERY)));
+  return { dist: Math.min(dx, dz), h: railLevel(x, z) };
+}
+
 // The real ground height: the land, flattened where the town is, and pulled to the road next to
 // roads (cuttings through hills, embankments in dips). Over water the land is left alone, and
 // the road stays up on its own: a bridge.
@@ -260,6 +278,11 @@ export function heightAt(x, z) {
   const road = roadQuery(x, z);
   if (road.dist < ROAD_HALF_WIDTH + 6 && h > WATER_LEVEL - 0.5) {
     h = mix(road.h, h, smoothstep(ROAD_HALF_WIDTH, ROAD_HALF_WIDTH + 6, road.dist));
+  }
+  // Railways do the same: the ground is levelled to the track (over water the track stays up: a bridge).
+  const rail = railQuery(x, z);
+  if (rail.dist < RAIL_HALF_WIDTH + 6 && h > WATER_LEVEL - 0.5) {
+    h = mix(rail.h - 0.15, h, smoothstep(RAIL_HALF_WIDTH + 0.5, RAIL_HALF_WIDTH + 6, rail.dist));
   }
   return h;
 }

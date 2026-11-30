@@ -10,6 +10,7 @@
     obstacles.js everything you can skate: kickers, quarter pipes, fun boxes, ledges, rails.
     creatures.js people and animals walking about (and how each one rides).
     city.js      the old city: square, shops, row houses, park, skate spots, street life, crew.
+    towns.js     villages scattered over the world, the railways, and the trains on them.
     you.js       you and how you move (momentum, board, riding, tricks), and the camera.
     actions.js   what happens when you use things: F, riding, fixing, chopping, planting, shops.
     build.js     building with logs: the build menu (C) and placing things.
@@ -31,6 +32,7 @@ import { you, held, buildYou, setMode, jump, updateYou, camera, cam, updateCamer
 import { interact, updateActions, plant, pressF, fPrompt } from "./js/actions.js";
 import { placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/build.js";
 import { ui } from "./js/ui.js";
+import { trainsGroup, updateTrains } from "./js/towns.js";
 
 
 /* ===== Screen ===== */
@@ -160,7 +162,7 @@ const sun = new THREE.DirectionalLight("#ffffff", 1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 140 });
-scene.add(skyLight, sun, sun.target);
+scene.add(skyLight, sun, sun.target, trainsGroup);
 
 const water = new THREE.Mesh(
   new THREE.PlaneGeometry(500, 500).rotateX(-Math.PI / 2),
@@ -220,6 +222,7 @@ function tick(now) {
   promptTimer -= dt;
   if (promptTimer <= 0) { promptTimer = 0.25; ui.prompt(started ? fPrompt() : null); if (started) ui.drawMinimap(); refillRocks(); }
   updateCity(dt, time, you.x, you.z);
+  updateTrains(time, you.x, you.z);
   updatePlantedTrees(Date.now());
   updateCamera(dt);
   ui.updateEnergy();
