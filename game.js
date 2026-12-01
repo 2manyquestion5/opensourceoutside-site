@@ -34,6 +34,7 @@ import { placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/
 import { ui } from "./js/ui.js";
 import { trainsGroup, updateTrains } from "./js/towns.js";
 import { buildSky, updateSky, growSky } from "./js/sky.js";
+import { buildYard, updateOsos } from "./js/osos.js";
 
 
 /* ===== Screen ===== */
@@ -150,7 +151,7 @@ document.getElementById("start-button").addEventListener("click", function () {
   document.querySelector(".hud-top").hidden = false;
   document.getElementById("side-panel").hidden = false;
   ui.showTab("inventory");
-  ui.showDialog("Crew", "Morning! Welcome to the old town. There's a board by your feet and bikes by the bike shop: walk up and press F. The baker on the square is looking for help.", [
+  ui.showDialog("Crew", "Morning! Welcome to the old town. There's a board by your feet and bikes by the bike shop: walk up and press F. Open Source Outside, on the north side of the square, has a map for you.", [
     { label: "Let's go", main: true, run: ui.hideDialog },
   ]);
 });
@@ -225,6 +226,8 @@ function tick(now) {
   if (promptTimer <= 0) { promptTimer = 0.25; ui.prompt(started ? fPrompt() : null); if (started) ui.drawMinimap(); refillRocks(); }
   updateCity(dt, time, you.x, you.z);
   updateTrains(time, you.x, you.z);
+  const yardNews = updateOsos(dt, time);
+  if (yardNews) ui.toast(yardNews);
   const skyNews = updateSky(time, dt, you);
   if (skyNews) ui.toast(skyNews);
   updatePlantedTrees(Date.now());
@@ -249,6 +252,7 @@ function tick(now) {
 window.addEventListener("resize", resize);
 resize();
 buildCity();
+buildYard();
 buildYou();
 loadYourThings();
 loadPlantedTrees();

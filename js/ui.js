@@ -20,6 +20,7 @@ import { CHUNK } from "./world.js";
 import { you } from "./you.js";
 import { useItem } from "./actions.js";
 import { drawCraft } from "./build.js";
+import { wornOnMap, sendCrew } from "./osos.js";
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -117,6 +118,16 @@ document.querySelectorAll(".tab").forEach(function (t) { t.addEventListener("cli
 const MINI_COLOURS = { road: "#3a3150", paving: "#c9bba0", water: "#2f5d84", grass: "#6c9c4c" };
 function drawMinimap() {
   const ctx = $("minimap").getContext("2d");
+  if (!save.hasMap) {   // no map yet: Open Source Outside gives it to you
+    ctx.fillStyle = "#19122c";
+    ctx.fillRect(0, 0, 180, 180);
+    ctx.fillStyle = "#f5dd86";
+    ctx.font = "bold 14px Overpass, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("No map yet", 90, 86);
+    ctx.fillText("Visit Open Source Outside", 90, 106);
+    return;
+  }
   const cell = 4, n = 45, half = n * cell / 2;
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
@@ -248,7 +259,30 @@ function drawMap() {
   ctx.fillRect(Math.round((you.x - left) * scale) - 5, Math.round((you.z - top) * scale) - 5, 10, 10);
 }
 
-function openMap() { drawMap(); $("save-note").textContent = ""; $("map-screen").hidden = false; }
+// The list under the map: each worn thing you put on it, with a button to send the OSOS crew.
+function drawRequests() {
+  const box = $("map-requests");
+  box.textContent = "";
+  wornOnMap().forEach(function (w) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "button";
+    b.textContent = w.requested ? w.name + ": crew on the way" : "Send crew: " + w.name;
+    b.disabled = w.requested;
+    b.addEventListener("click", function () {
+      if (sendCrew(w.id)) { toast("Request sent. A tractor leaves the OSOS work yard."); drawRequests(); }
+    });
+    box.appendChild(b);
+  });
+}
+
+function openMap() {
+  if (!save.hasMap) { toast("You have no map yet. Open Source Outside, north side of the square, has one for you."); return; }
+  drawMap();
+  drawRequests();
+  $("save-note").textContent = "";
+  $("map-screen").hidden = false;
+}
 function closeMap() { $("map-screen").hidden = true; }
 function toggleMap() { if ($("map-screen").hidden) openMap(); else closeMap(); }
 

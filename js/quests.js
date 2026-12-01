@@ -28,6 +28,10 @@ const STEPS = [
 ];
 
 export function questBox() {
+  // First: the map. Until Open Source Outside has given it to you, that is the quest.
+  if (!save.hasMap) {
+    return { title: "Get your map", text: "Open Source Outside is the big purple building on the north side of the square. Go in and talk to the person at the counter." };
+  }
   const s = STEPS[Math.min(save.quest, STEPS.length - 1)];
   return { title: s.title, text: typeof s.text === "function" ? s.text() : s.text };
 }

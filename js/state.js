@@ -16,6 +16,8 @@
     save.fires     campfires you built: { id, x, z }
     save.xp        experience per skill
     save.quest     how far the baker's quest is (a step number)
+    save.hasMap    true once Open Source Outside has given you the map
+    save.requests  worn things on your map you sent the OSOS crew to fix: { id, x, z }
 
   The world itself (land, roads, trees) is NOT saved: it's recalculated from the seed.
   Only your changes to it are.
@@ -37,6 +39,8 @@ function loadSave() {
     wagons: [], built: [], bikes: {}, taken: [], nextId: 1, boardParts: [], fires: [],
     xp: { skating: 0, biking: 0, running: 0, woodcutting: 0, planting: 0, fixing: 0, mining: 0, fishing: 0, firemaking: 0, flying: 0, animals: 0 },
     quest: 0,
+    hasMap: false,   // the navigation map from Open Source Outside (unlocks M and the minimap)
+    requests: [],    // things you asked the OSOS crew to fix: { id, x, z }
   };
   try {
     const data = JSON.parse(localStorage.getItem(SAVE_KEY));

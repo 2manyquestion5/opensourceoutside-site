@@ -462,14 +462,29 @@ const OSO_TEXT = {
   "oso-tools": ["The workbench: open tools", "Open tools are tools you're allowed to look inside, change and share. Maps, data and software are made with them, and you don't need anyone's permission to use them or to fix them."],
   "oso-data": ["The map table: open data", "Spatial data in open formats, like GeoJSON, that tools such as QGIS can read. The map in this game saves that way too: press M, then Save my map. It's your data, and you can take it with you."],
   "oso-servers": ["The server rack: your own servers", "Running your tools on machines you control, instead of renting a corner of someone else's. What you build then stays yours. This whole game is just plain files, with no account and no tracking: your progress lives in your own browser."],
+  help: ["Fixing things", "Things wear out all over the map: benches, potholes, trail posts. Fix what you can yourself. For the rest, press Map it on the thing, then open your map (M) and press Send crew. We drive a tractor out from the work yard and fix it for you."],
+  yard: ["Foreman", "Welcome to the work yard. Everything here is borrowed out: tools in the barn, tractors by the gate. When you send us a request from your map, one of the crew takes a tractor and goes. Same people, same tools, as long as the benches keep breaking."],
+  "oso-tractor": ["Tractor", "An old tractor, kept running by the crew. It has been rebuilt so often that nobody is sure which parts are original. It goes out every time somebody sends a request from their map."],
+  "oso-yardtools": ["The tool barn", "Spades, hammers, saws, spare bench legs and cans of paint. All of it open to borrow: tools are for using."],
   find: ["Find us", "The website is opensourceoutside.org. Come back any time: the workshop door is always open."],
 };
 
 function ossDialog(id) {
   const t = OSO_TEXT[id];
-  if (id === "oso") {
+  if (id === "oso" && !save.hasMap) {
+    // The first visit: Open Source Outside gives you the navigation map, and asks for help.
+    ui.showDialog("Open Source Outside", "Hello, new face! Here, take this navigation map. It fills in as you explore, and you can put things on it. And a favour: things break out there, benches, potholes, trail posts. Fix what you can, and when you can't, put it on your map and send us. Our crew will come.", [
+      { label: "Take the map", main: true, run: function () {
+        save.hasMap = true;
+        store();
+        ui.toast("You got the map! Press M, or click the minimap.");
+        ossDialog("oso");
+      } },
+    ]);
+  } else if (id === "oso") {
     ui.showDialog(t[0], t[1], [
-      { label: "About us", main: true, run: function () { ossDialog("about"); } },
+      { label: "Fixing things", main: true, run: function () { ossDialog("help"); } },
+      { label: "About us", run: function () { ossDialog("about"); } },
       { label: "Open tools", run: function () { ossDialog("oso-tools"); } },
       { label: "Open data", run: function () { ossDialog("oso-data"); } },
       { label: "Your own servers", run: function () { ossDialog("oso-servers"); } },

@@ -27,6 +27,7 @@ import { scene, clickables, groundMeshes, addSolid, addBike, addBoard } from "./
 import { makeObstacle, addObstacle } from "./obstacles.js";
 import { spawnCreature } from "./creatures.js";
 import { save } from "./state.js";
+import { YARD } from "./osos.js";
 
 const H = TOWN.height;
 function L(x, z) { return { x: TOWN.x + x, z: TOWN.z + z }; }
@@ -210,6 +211,7 @@ function buildHouses() {
         const lx = x - TOWN.x, lz = z - TOWN.z;
         if (Math.abs(lx) < SQUARE_HALF + 1.5 && Math.abs(lz) < SQUARE_HALF + 1.5) return false;
         if (Math.hypot(x - park.x, z - park.z) < park.r + 1.5) return false;
+        if (Math.abs(x - YARD.x) < YARD.w / 2 + 3 && Math.abs(z - YARD.z) < YARD.d / 2 + 3) return false;   // the OSOS work yard
         if (Math.hypot(lx, lz) > CITY_RADIUS) return false;
         if (roadQuery(x, z).dist < ROAD_HALF_WIDTH + 1.2) return false;
         if (railQuery(x, z).dist < 9) return false;   // the city is bigger now and reaches the railway
