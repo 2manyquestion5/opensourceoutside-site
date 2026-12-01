@@ -10,18 +10,22 @@
                   tractor goes home. The requests are kept in save.requests, so a crew that was on
                   the way when you closed the game sets off again next time.
 
-  YARD is also read by city.js, so no row houses get built on top of the yard.
+  YARD is also read by city.js and props.js, so no row houses get built on top of the yard.
 */
 
 import * as THREE from "../vendor/three.module.js";
-import { TOWN, WATER_LEVEL, heightAt } from "./land.js";
-import { part, BOX, buildPerson, swing, gableGeometry, ITEM_INFO } from "./shapes.js";
-import { scene, clickables, addSolid, items, placeItem } from "./world.js";
-import { save, store } from "./state.js";
+import { TOWN, WATER_LEVEL, heightAt, hash } from "./land.js";
+import { part, BOX, buildPerson, buildTractor, swing, gableGeometry, ITEM_INFO } from "./shapes.js";
+import { scene, clickables, addSolid, items, placeItem, trees, rocks, placeTree, placeRock, showWagonLogs } from "./world.js";
+import { save, store, give, gainXp, WAGON_SLOTS } from "./state.js";
+import { TREE_KINDS, ROCK_KINDS, ITEMS } from "./items.js";
+import { spawnCreature } from "./creatures.js";
+import { you } from "./you.js";
+import { ui } from "./ui.js";
 
 // The yard's footprint in the world: centre (x, z) and size (w across, d deep). It's 24 × 16, with
 // its open side (the gate) on the south, towards the square.
-export const YARD = { x: TOWN.x + 22, z: TOWN.z - 44, w: 24, d: 16 };
+export const YARD = { x: TOWN.x + 21, z: TOWN.z - 40, w: 24, d: 14 };
 
 const yardPeople = [];   // people standing in the yard, who fidget a little (see updateOsos)
 const trips = [];        // crews on the road: { req, tractor, worker, state, timer }
@@ -50,23 +54,6 @@ function clickable(group, id) {
   clickables.add(group);
 }
 
-// A tractor, nose towards +z: a body, a cab with a roof, a big back wheel on each side, small front
-// wheels and an exhaust pipe. The origin is on the ground in the middle.
-function buildTractor(colour) {
-  const g = new THREE.Group();
-  g.add(part(BOX(1.3, 0.9, 2.2), colour, 0, 1.0, 0.5));                         // body and engine
-  g.add(part(BOX(1.2, 0.7, 0.9), "#3a3440", 0, 1.1, 1.5));                       // grille
-  g.add(part(BOX(1.2, 1.3, 1.1), "#cfe6f2", 0, 2.0, -0.4));                      // glass cab
-  g.add(part(BOX(1.4, 0.12, 1.3), colour, 0, 2.7, -0.4));                        // cab roof
-  g.add(part(BOX(0.1, 0.9, 0.1), "#2a2340", 0.45, 3.2, 1.4));                    // exhaust
-  [-1, 1].forEach(function (s) {
-    const back = part(new THREE.CylinderGeometry(0.85, 0.85, 0.45, 12).rotateZ(Math.PI / 2), "#2a2340", s * 0.95, 0.85, -0.4);
-    const front = part(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10).rotateZ(Math.PI / 2), "#2a2340", s * 0.8, 0.45, 1.5);
-    g.add(back, front);
-  });
-  return g;
-}
-
 // A length of fence between two points, with a post every 3 units and two rails. Solid too.
 function fence(group, cx, cz, x1, z1, x2, z2) {
   const len = Math.hypot(x2 - x1, z2 - z1);
@@ -87,31 +74,33 @@ export function buildYard() {
   const y = heightAt(YARD.x, YARD.z);
   const g = new THREE.Group();
   const hw = YARD.w / 2, hd = YARD.d / 2;
+  const gate = -9;   // the gate is 3 wide, centred 9 to the west of the yard's middle (between the shops)
 
   g.add(part(BOX(YARD.w, 0.12, YARD.d), "#9a8a6a", 0, 0.06, 0));                  // trodden gravel
 
-  // Fence all round, with a 4-wide gate gap in the middle of the south side.
+  // Fence all round, with the gate in the south side (towards the square).
   fence(g, YARD.x, YARD.z, -hw, -hd, hw, -hd);
   fence(g, YARD.x, YARD.z, -hw, -hd, -hw, hd);
   fence(g, YARD.x, YARD.z, hw, -hd, hw, hd);
-  fence(g, YARD.x, YARD.z, -hw, hd, -2, hd);
-  fence(g, YARD.x, YARD.z, 2, hd, hw, hd);
+  fence(g, YARD.x, YARD.z, -hw, hd, gate - 1.5, hd);
+  fence(g, YARD.x, YARD.z, gate + 1.5, hd, hw, hd);
+  // A stone path from the shop's back door to the gate, so the shop and the yard are one place.
+  const path = part(BOX(10, 0.06, 1.8), "#cbbda2", gate - 4.5, 0.03, hd + 0.9);
+  g.add(path);
 
-  // The gate: two tall posts and a sign across the top.
-  [-2.2, 2.2].forEach(function (x) { g.add(part(BOX(0.35, 4, 0.35), "#3a2f5a", x, 2, hd)); });
+  [gate - 1.5, gate + 1.5].forEach(function (x) { g.add(part(BOX(0.35, 4, 0.35), "#3a2f5a", x, 2, hd)); });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.6), new THREE.MeshBasicMaterial({ map: signTexture("OSOS WORK YARD", "#5a3fa0") }));
-  sign.position.set(0, 3.7, hd + 0.2);
+  sign.position.set(gate, 3.7, hd + 0.2);
   g.add(sign);
-  g.add(part(BOX(5, 0.6, 0.15), "#3a2f5a", 0, 3.7, hd));
+  g.add(part(BOX(5, 0.6, 0.15), "#3a2f5a", gate, 3.7, hd));
 
-  // The barn along the north fence: three walls and a roof, open to the south so you see the tools.
+  // The tool barn along the north fence: three walls and a roof, open to the south.
   const bx = -5, bz = -hd + 3.2, bw = 11, bd = 5;
   const barn = new THREE.Group();
   barn.add(part(BOX(bw, 3.6, 0.3), "#8a4a3a", 0, 1.8, -bd / 2));
   barn.add(part(BOX(0.3, 3.6, bd), "#8a4a3a", -bw / 2, 1.8, 0));
   barn.add(part(BOX(0.3, 3.6, bd), "#8a4a3a", bw / 2, 1.8, 0));
   barn.add(part(gableGeometry(bw + 0.6, bd + 0.6, 2), "#3a3440", 0, 3.6, 0));
-  // Tools on the back wall and a bench in front of them.
   [-4, -2.6, -1.2, 0.2, 1.6, 3].forEach(function (x, i) {
     barn.add(part(BOX(0.1, 1.4, 0.1), "#8a6a4a", x, 2.0, -bd / 2 + 0.25));
     barn.add(part(BOX(0.4, 0.2, 0.06), i % 2 ? "#b8bcc8" : "#c8503a", x, 2.7, -bd / 2 + 0.25));
@@ -124,31 +113,44 @@ export function buildYard() {
   addSolid(YARD.x + bx, YARD.z + bz - bd / 2, bw, 0.4, 0);
   addSolid(YARD.x + bx - bw / 2, YARD.z + bz, 0.4, bd, 0);
   addSolid(YARD.x + bx + bw / 2, YARD.z + bz, 0.4, bd, 0);
-  addSolid(YARD.x + bx - 1, YARD.z + bz - bd / 2 + 1.2, 5, 1, 0);   // the bench inside
+  addSolid(YARD.x + bx - 1, YARD.z + bz - bd / 2 + 1.2, 5, 1, 0);
 
-  // Two tractors parked at an angle, yellow and purple like the rest of Open Source Outside.
-  [[4.5, 0.5, 0.5, "#f5dd86"], [8.5, 3.5, -0.4, "#b893f3"]].forEach(function (t) {
-    const tractor = buildTractor(t[3]);
-    tractor.position.set(t[0], 0.12, t[1]);
-    tractor.rotation.y = t[2];
-    clickable(tractor, "oso-tractor");
-    g.add(tractor);
-    addSolid(YARD.x + t[0], YARD.z + t[1], 2.6, 3.2, t[2]);
-  });
+  // The makerspace / junkyard: a shipping container workshop, tyres, pallets, scrap, a welding bench.
+  const box = new THREE.Group();
+  box.add(part(BOX(6, 2.6, 2.4), "#c8503a", 0, 1.3, 0));
+  box.add(part(BOX(6.1, 0.12, 2.5), "#8a3a2a", 0, 2.64, 0));
+  box.add(part(BOX(1.6, 1.6, 0.06), "#cfe6f2", -1.5, 1.5, 1.23));                  // a window cut into it
+  box.add(part(BOX(1, 2.0, 0.06), "#3a2f5a", 1.6, 1.0, 1.23));                     // and a door
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.45), new THREE.MeshBasicMaterial({ map: signTexture("MAKERSPACE", "#3f3a6a") }));
+  label.position.set(0, 2.2, 1.26);
+  box.add(label);
+  box.position.set(6.2, 0, -hd + 1.8);
+  clickable(box, "oso-makerspace");
+  g.add(box);
+  addSolid(YARD.x + 6.2, YARD.z - hd + 1.8, 6, 2.4, 0);
+  for (let i = 0; i < 4; i++) g.add(part(new THREE.CylinderGeometry(0.55, 0.55, 0.32, 10), "#2a2340", 2.5, 0.28 + i * 0.32, 5.2));   // tyre stack
+  addSolid(YARD.x + 2.5, YARD.z + 5.2, 1.2, 1.2, 0);
+  for (let i = 0; i < 3; i++) g.add(part(BOX(1.6, 0.14, 1.2), "#b08a5a", 6, 0.14 + i * 0.16, 5.4));                             // pallets
+  addSolid(YARD.x + 6, YARD.z + 5.4, 1.7, 1.3, 0);
+  const rust = ["#8a4a3a", "#7a7080", "#9a6a3a", "#5a5068", "#a8743a"];
+  for (let i = 0; i < 14; i++) {   // a pile of scrap in the corner
+    const sx = -9.8 + hash(i, 3) * 3, sz = hd - 1.5 - hash(i, 7) * 2.2;
+    const piece = part(BOX(0.4 + hash(i, 11) * 0.9, 0.3 + hash(i, 13) * 0.5, 0.4 + hash(i, 17) * 0.9), rust[i % rust.length], sx, 0.3 + hash(i, 19) * 0.7, sz);
+    piece.rotation.y = hash(i, 23) * 3;
+    g.add(piece);
+  }
+  addSolid(YARD.x - 8.3, YARD.z + hd - 2.4, 3.4, 2.6, 0);
+  const weld = new THREE.Group();   // a welding bench with a bright spot
+  weld.add(part(BOX(2.2, 0.9, 0.9), "#5a5068", 0, 0.45, 0));
+  weld.add(part(BOX(0.2, 0.2, 0.2), "#fff2a8", 0.4, 1.0, 0));
+  weld.position.set(hw - 1.2, 0, 1);
+  g.add(weld);
+  addSolid(YARD.x + hw - 1.2, YARD.z + 1, 2.2, 0.9, 0);
+  for (let i = -5; i <= 5; i++) g.add(part(BOX(0.2, 0.2, 0.2), i % 2 ? "#f5dd86" : "#ffb86a", i * 2, 3.3, -0.5));   // string lights across the yard
 
-  // Crates, barrels and a stack of fence posts, for a working feel.
-  [[-10, 3, "#a8743a"], [-9.2, 3.1, "#8a6a4a"], [-10, 4.3, "#8a6a4a"], [10.5, -4, "#a8743a"], [10.5, -2.8, "#a8743a"]].forEach(function (c) {
-    g.add(part(BOX(1, 0.9, 1), c[2], c[0], 0.57, c[1]));
-    addSolid(YARD.x + c[0], YARD.z + c[1], 1, 1, 0);
-  });
-  [[-7, 5.5], [-6, 5.8]].forEach(function (b) {
-    g.add(part(new THREE.CylinderGeometry(0.45, 0.45, 1, 10), "#3f68b0", b[0], 0.62, b[1]));
-    addSolid(YARD.x + b[0], YARD.z + b[1], 0.9, 0.9, 0);
-  });
-
-  // The foreman, between the barn and the tractors.
+  // The foreman, in front of the barn.
   const foreman = buildPerson({ body: "#f5dd86", legs: "#3f3a6a", cap: "#5a3fa0", skin: "#a8724c" });
-  foreman.group.position.set(0.5, 0.12, 1.5);
+  foreman.group.position.set(-2.5, 0.12, 1.5);
   foreman.group.rotation.y = 0.4;
   clickable(foreman.group, "oso-yard");
   g.add(foreman.group);
@@ -157,8 +159,58 @@ export function buildYard() {
   g.position.set(YARD.x, y, YARD.z);
   scene.add(g);
 
+  // Two tractors: real, rideable ones (see creatures.js). You get the key after the crew's jobs.
+  spawnCreature("tractor", YARD.x + 3.5, YARD.z + 0.5, scene, null, "#f5dd86").heading = 0.5;
+  spawnCreature("tractor", YARD.x + 7.5, YARD.z + 3, scene, null, "#b893f3").heading = -0.4;
+
   // A crew that was on its way when the game was closed sets off again.
   save.requests.forEach(startTrip);
+}
+
+
+/* ===== Your OSOS shirt =====
+   After the stone quest. buildPerson makes the body and arms with colours shared with other things,
+   so each part gets its own material before it's recoloured. */
+export function applyShirt() {
+  if (!save.shirt) return;
+  [you.person.body, you.person.armL, you.person.armR].forEach(function (p) {
+    p.material = p.material.clone();
+    p.material.color.set("#5a3fa0");
+  });
+}
+
+
+/* ===== The tractor harvests what it drives over =====
+   While you drive a tractor, any tree or rock within 2.4 of it is cut or mined for you. Logs go in
+   the wagon you've hooked on (the trailer!) if there's room, else your backpack. */
+let harvestTimer = 0;
+function stash(thing) {
+  if (thing === "log" && you.wagon && you.wagon.data.logs < WAGON_SLOTS) { you.wagon.data.logs++; showWagonLogs(you.wagon); return true; }
+  return give(thing);
+}
+export function updateTractor(dt) {
+  if (!you.mount || you.mount.kind !== "tractor") return;
+  harvestTimer -= dt;
+  if (harvestTimer > 0) return;
+  harvestTimer = 0.15;
+  trees.forEach(function (t) {
+    if (save.cut.includes(t.id) || Math.hypot(t.x - you.x, t.z - you.z) > 2.4) return;
+    const kind = TREE_KINDS[t.kind];
+    if (!stash(kind.log)) { ui.toast("No room for the " + ITEMS[kind.log].name.toLowerCase() + ". Hook on a wagon."); return; }
+    save.cut.push(t.id);
+    placeTree(t);
+    gainXp("woodcutting", Math.round(kind.xp / 2));
+    ui.toast("The tractor cut a " + ITEMS[kind.log].name.toLowerCase() + ".");
+  });
+  rocks.forEach(function (r) {
+    if (Date.now() < r.emptyUntil || Math.hypot(r.x - you.x, r.z - you.z) > 2.4) return;
+    const k = ROCK_KINDS[r.kind];
+    if (!give(k.ore)) { ui.toast("Your backpack is full."); return; }
+    r.emptyUntil = Date.now() + 60000;
+    placeRock(r);
+    gainXp("mining", Math.round(k.xp / 2));
+    ui.toast("The tractor picked up " + ITEMS[k.ore].name.toLowerCase() + ".");
+  });
 }
 
 

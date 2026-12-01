@@ -404,7 +404,7 @@ export function updateYou(dt, time, camYaw) {
     you.vy -= GRAVITY * dt;
     you.air += you.vy * dt;
     you.airTime += dt;
-    if (you.mode === "board" && you.vy < 0) catchGrind(ground.y);
+    if (you.mode !== "walk" && !flying && you.vy < 0) catchGrind(ground.y);   // boards, bikes and animals all grind
     if (!you.grind && you.air <= 0) land();
   }
   you.lastGround = ground.y;

@@ -34,7 +34,7 @@ import { placing, place, cancelPlacing, turnPlacing, updatePlacing } from "./js/
 import { ui } from "./js/ui.js";
 import { trainsGroup, updateTrains } from "./js/towns.js";
 import { buildSky, updateSky, growSky } from "./js/sky.js";
-import { buildYard, updateOsos } from "./js/osos.js";
+import { buildYard, updateOsos, updateTractor, applyShirt } from "./js/osos.js";
 
 
 /* ===== Screen ===== */
@@ -226,6 +226,7 @@ function tick(now) {
   if (promptTimer <= 0) { promptTimer = 0.25; ui.prompt(started ? fPrompt() : null); if (started) ui.drawMinimap(); refillRocks(); }
   updateCity(dt, time, you.x, you.z);
   updateTrains(time, you.x, you.z);
+  updateTractor(dt);
   const yardNews = updateOsos(dt, time);
   if (yardNews) ui.toast(yardNews);
   const skyNews = updateSky(time, dt, you);
@@ -253,6 +254,7 @@ window.addEventListener("resize", resize);
 resize();
 buildCity();
 buildYard();
+applyShirt();
 buildYou();
 loadYourThings();
 loadPlantedTrees();

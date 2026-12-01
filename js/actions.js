@@ -30,12 +30,15 @@ import { creatures, MOUNTS } from "./creatures.js";
 import { park } from "./city.js";
 import { ITEM_INFO } from "./shapes.js";
 import { TYPES } from "./obstacles.js";
-import { save, store, give, take, has, count, gainXp, level, freeSlots, WAGON_SLOTS } from "./state.js";
+import { save, store, give, take, has, count, gainXp, level, freeSlots, backpackHasRoom, fillBelt, WAGON_SLOTS } from "./state.js";
 import { questBox, setStep, LOGS_WANTED } from "./quests.js";
 import { logsAvailable, takeLogs, pickUpBuilt } from "./build.js";
 import { you, setMode, mount, dismount, hookWagon, unhookWagon } from "./you.js";
 import { flyers, canRide } from "./sky.js";
 import { ui } from "./ui.js";
+import { pickLitter } from "./props.js";
+import { applyShirt } from "./osos.js";
+import { LITTER_WANTED, STONES_WANTED } from "./quests.js";
 
 const CREW_LINES = [
   "Fixing this one again. That's the job.",
@@ -56,6 +59,9 @@ export function interact(thing) {
   if (thing.kind === "item" && items.has(thing.id)) showItemDialog(items.get(thing.id));
   else if (thing.kind === "tree" && trees.has(thing.id)) treeDialog(trees.get(thing.id));
   else if (thing.kind === "npc") shopkeeper(thing.id);
+  else if (thing.kind === "litter") {
+    if (pickLitter(thing.id)) ui.toast("Litter picked up: " + save.litter.length + " / " + LITTER_WANTED);
+  }
   else if (thing.kind === "crew") ui.showDialog("Crew", CREW_LINES[Math.floor(Math.random() * CREW_LINES.length)], [bye]);
   else if (thing.kind === "creature" && thing.creature) creatureDialog(thing.creature);
   else if (thing.kind === "bike" && bikes.has(thing.id)) rideDialog("Bike", "A bike, free to ride. F gets you on and off.", "bike", bikes.get(thing.id));
@@ -89,7 +95,10 @@ function nearby() {
   flyers.forEach(function (f) {
     if (canRide(f)) add(f.kind, f, f.x, f.z, FLYER_HINTS[f.kind]);
   });
-  creatures.forEach(function (c) { if (!c.ridden) add("creature", c, c.x, c.z, c.kind === "person" ? "Piggyback ride" : "Ride the " + c.kind); });
+  creatures.forEach(function (c) {
+    if (c.ridden || (c.kind === "tractor" && !save.tractorKey)) return;   // the tractors need the foreman's key
+    add("creature", c, c.x, c.z, c.kind === "person" ? "Piggyback ride" : c.kind === "tractor" ? "Drive the tractor" : "Ride the " + c.kind);
+  });
   boards.forEach(function (b) { add("board", b, b.x, b.z, "Pick up the " + ITEMS[b.item].name.toLowerCase()); });
   wagons.forEach(function (w) { if (you.wagon !== w) add("wagon", w, w.group.position.x, w.group.position.z, you.mount ? "Hook on the wagon" : "Wagon"); });
   // Riding and picking up come first; a wagon only when nothing else is close.
@@ -154,9 +163,14 @@ const CREATURE_LINES = {
   cow: ["Moo. The cow chews slowly. It would carry you, slowly."],
   sheep: ["The sheep looks unsure. But it's soft."],
   dog: ["The dog wags its tail. Small, but keen."],
+  tractor: ["Engine warm, keys in. Drive over trees and rocks and the tractor harvests them for you. Hook a wagon on behind for more room (F next to it)."],
 };
 
 function creatureDialog(c) {
+  if (c.kind === "tractor" && !save.tractorKey) {
+    ui.showDialog("Tractor", "Locked. The foreman has the keys, and gives them to people who have done a few jobs for the crew.", [bye]);
+    return;
+  }
   const lines = CREATURE_LINES[c.kind];
   rideDialog(c.kind === "person" ? "Someone" : c.kind.charAt(0).toUpperCase() + c.kind.slice(1),
     lines[Math.floor(Math.random() * lines.length)], c.kind, c);
@@ -232,7 +246,7 @@ function roomForLog() {
     if (!near && d < 6 && w.data.logs < WAGON_SLOTS) near = w;
   });
   if (near) return near;
-  if (save.inv.includes(null)) return "backpack";
+  if (backpackHasRoom()) return "backpack";
   return null;
 }
 
@@ -248,7 +262,7 @@ function treeDialog(tree) {
     return;
   }
   const rare = kind.log !== "log";
-  if (rare ? !save.inv.includes(null) : !roomForLog()) {
+  if (rare ? !backpackHasRoom() : !roomForLog()) {
     ui.showDialog("Tree", "Your backpack is full. Build a wagon (C) to carry " + WAGON_SLOTS + " more logs, or put some in one.", [bye]);
     return;
   }
@@ -306,7 +320,7 @@ function rockDialog(rock) {
   if (Date.now() < rock.emptyUntil) { ui.showDialog(name, "Mined out. It'll have more in a minute.", [bye]); return; }
   if (!has("pickaxe")) { ui.showDialog(name, "You'd need a pickaxe. The tool shop on the square has them.", [bye]); return; }
   if (level("mining") < k.level) { ui.showDialog(name, "You need Mining level " + k.level + " for this one.", [bye]); return; }
-  if (!save.inv.includes(null)) { ui.showDialog(name, "Your backpack is full.", [bye]); return; }
+  if (!backpackHasRoom()) { ui.showDialog(name, "Your backpack is full.", [bye]); return; }
   ui.showDialog(name, "Mine it for " + ITEMS[k.ore].name.toLowerCase() + "?", [
     { label: "Mine", main: true, run: function () {
       ui.hideDialog();
@@ -340,7 +354,7 @@ function mining(b, dt, time) {
    Stand by water with a pole, press F (or click the pole). You wait a few seconds; then you
    catch something from FISH that your level allows. Better fish are rarer. */
 function startFishing() {
-  if (!save.inv.includes(null)) { ui.toast("Your backpack is full."); return; }
+  if (!backpackHasRoom()) { ui.toast("Your backpack is full."); return; }
   if (you.mount) { ui.toast("Get off first (F)."); return; }
   if (you.mode === "board") setMode("walk");
   you.vx = 0; you.vz = 0;
@@ -466,8 +480,34 @@ const OSO_TEXT = {
   yard: ["Foreman", "Welcome to the work yard. Everything here is borrowed out: tools in the barn, tractors by the gate. When you send us a request from your map, one of the crew takes a tractor and goes. Same people, same tools, as long as the benches keep breaking."],
   "oso-tractor": ["Tractor", "An old tractor, kept running by the crew. It has been rebuilt so often that nobody is sure which parts are original. It goes out every time somebody sends a request from their map."],
   "oso-yardtools": ["The tool barn", "Spades, hammers, saws, spare bench legs and cans of paint. All of it open to borrow: tools are for using."],
+  "oso-makerspace": ["The makerspace", "A shipping container with a bench, a welder and a lot of half-finished things. Everything made here is made from what was thrown away, and made to be repaired. Bring a broken thing and borrow a tool."],
   find: ["Find us", "The website is opensourceoutside.org. Come back any time: the workshop door is always open."],
 };
+
+// The reward buttons at the OSOS counter, when a crew quest is ready.
+function ossQuestActions() {
+  const list = [];
+  if (save.q2 === 0) list.push({ label: "Pick up the litter (" + save.litter.length + " / " + LITTER_WANTED + ")", main: true, run: ui.hideDialog });
+  if (save.q2 === 1) list.push({ label: "Litter's gone: get your reward", main: true, run: function () {
+    save.hasBelt = true;
+    save.q2 = 2;
+    fillBelt();
+    store();
+    ui.toast("A work belt! Tools, board and fishing pole now live on it.");
+    ui.showDialog("Open Source Outside", "The square looks better already. Here, a work belt. Your tools, your skateboard and your fishing poles go on it, so they don't take space in your backpack. Next job: bring me 5 stones. The tool shop lends pickaxes.", [{ label: "Thanks", main: true, run: ui.hideDialog }]);
+  } });
+  if (save.q2 === 2) list.push({ label: "Stones (" + count("stone") + " / " + STONES_WANTED + ")", main: true, run: ui.hideDialog });
+  if (save.q2 === 3) list.push({ label: "Hand over 5 stones", main: true, run: function () {
+    take("stone", STONES_WANTED);
+    save.shirt = true;
+    save.q2 = 4;
+    store();
+    applyShirt();
+    ui.toast("You got an Open Source Outside shirt!");
+    ui.showDialog("Open Source Outside", "Perfect stones. Wear this: now everyone knows you're one of ours. One more thing: fix two worn things out there, yourself or with the crew from your map. Then see the foreman.", [{ label: "Thanks", main: true, run: ui.hideDialog }]);
+  } });
+  return list;
+}
 
 function ossDialog(id) {
   const t = OSO_TEXT[id];
@@ -483,7 +523,8 @@ function ossDialog(id) {
     ]);
   } else if (id === "oso") {
     ui.showDialog(t[0], t[1], [
-      { label: "Fixing things", main: true, run: function () { ossDialog("help"); } },
+      ...ossQuestActions(),
+      { label: "Fixing things", main: !ossQuestActions().length, run: function () { ossDialog("help"); } },
       { label: "About us", run: function () { ossDialog("about"); } },
       { label: "Open tools", run: function () { ossDialog("oso-tools"); } },
       { label: "Open data", run: function () { ossDialog("oso-data"); } },
@@ -496,7 +537,29 @@ function ossDialog(id) {
   }
 }
 
+// The foreman in the work yard: gives you the tractor key once the crew's jobs are done.
+function foreman() {
+  if (save.tractorKey) {
+    ui.showDialog("Foreman", "Keys are yours. Drive a tractor over trees and rocks and it harvests them. Hook a wagon on for more room.", [bye]);
+  } else if (save.q2 === 5) {
+    ui.showDialog("Foreman", "Two things fixed? Then you're one of the crew. Here are the keys to the tractors. They cut trees and pick up stones as you drive over them.", [
+      { label: "Take the key", main: true, run: function () {
+        save.tractorKey = true;
+        save.q2 = 6;
+        store();
+        ui.toast("Tractor key! F near a tractor to drive.");
+        ui.hideDialog();
+      } },
+    ]);
+  } else if (!save.hasMap) {
+    ui.showDialog("Foreman", "Welcome to the yard. Go through the shop and say hello to the counter first.", [bye]);
+  } else {
+    ui.showDialog("Foreman", "Tractors are for the crew. Do the jobs at the counter first: litter, stones, and a couple of fixes. Then you get the keys.", [bye]);
+  }
+}
+
 function shopkeeper(shop) {
+  if (shop === "oso-yard") { foreman(); return; }
   if (OSO_TEXT[shop]) { ossDialog(shop); return; }
   if (SHOP_TALK[shop]) { ui.showDialog(SHOP_TALK[shop][0], SHOP_TALK[shop][1], [bye]); return; }
   if (shop === "tools") {

@@ -28,6 +28,7 @@ import { makeObstacle, addObstacle } from "./obstacles.js";
 import { spawnCreature } from "./creatures.js";
 import { save } from "./state.js";
 import { YARD } from "./osos.js";
+import { SKATEPARK, buildProps } from "./props.js";
 
 const H = TOWN.height;
 function L(x, z) { return { x: TOWN.x + x, z: TOWN.z + z }; }
@@ -90,7 +91,13 @@ function buildShop(o) {
   const front = new THREE.Group();   // hidden when you're inside, so you can see in
 
   shop.add(part(BOX(w, 0.1, d), "#9a7650", 0, 0.05, 0));                           // wooden floor
-  shop.add(part(BOX(w, 4, 0.3), o.wall, 0, 2, -d / 2));                            // back wall
+  if (o.backDoor) {   // a back door, 2 wide, at x = 5: it leads to the work yard
+    shop.add(part(BOX(w / 2 + 5 - 1, 4, 0.3), o.wall, (-w / 2 + 4) / 2, 2, -d / 2));
+    shop.add(part(BOX(w / 2 - 6, 4, 0.3), o.wall, (6 + w / 2) / 2, 2, -d / 2));
+    shop.add(part(BOX(2, 1.2, 0.3), o.wall, 5, 3.4, -d / 2));
+  } else {
+    shop.add(part(BOX(w, 4, 0.3), o.wall, 0, 2, -d / 2));                          // back wall
+  }
   shop.add(part(BOX(0.3, 4, d), o.wall, -w / 2, 2, 0));                            // left wall
   shop.add(part(BOX(0.3, 4, d), o.wall, w / 2, 2, 0));                             // right wall
   const side = (w - 2) / 2;                                                        // front wall either side of the 2-wide door
@@ -125,7 +132,7 @@ function buildShop(o) {
   // Solids, turned the same way as the shop. With turn = π, local (x, z) becomes (−x, −z).
   const s = turn ? -1 : 1;
   function solid(lx, lz, sw, sd) { addSolid(c.x + lx * s, c.z + lz * s, sw, sd, 0); }
-  solid(0, -d / 2, w, 0.4);
+  if (o.backDoor) { solid((-w / 2 + 4) / 2, -d / 2, w / 2 + 4, 0.4); solid((6 + w / 2) / 2, -d / 2, w / 2 - 6, 0.4); } else solid(0, -d / 2, w, 0.4);
   solid(-w / 2, 0, 0.4, d);
   solid(w / 2, 0, 0.4, d);
   solid(-(1 + side / 2), d / 2, side, 0.4);
@@ -212,6 +219,7 @@ function buildHouses() {
         if (Math.abs(lx) < SQUARE_HALF + 1.5 && Math.abs(lz) < SQUARE_HALF + 1.5) return false;
         if (Math.hypot(x - park.x, z - park.z) < park.r + 1.5) return false;
         if (Math.abs(x - YARD.x) < YARD.w / 2 + 3 && Math.abs(z - YARD.z) < YARD.d / 2 + 3) return false;   // the OSOS work yard
+        if (Math.abs(x - SKATEPARK.x) < SKATEPARK.w / 2 + 3 && Math.abs(z - SKATEPARK.z) < SKATEPARK.d / 2 + 3) return false;   // the skate park
         if (Math.hypot(lx, lz) > CITY_RADIUS) return false;
         if (roadQuery(x, z).dist < ROAD_HALF_WIDTH + 1.2) return false;
         if (railQuery(x, z).dist < 9) return false;   // the city is bigger now and reaches the railway
@@ -416,7 +424,7 @@ function ossInterior(shop, w, d) {
   }
   // Shelves of boxes on the back wall, in the brand's purple and yellow.
   for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 6; i++) {   // (the 7th spot is the back door)
       shop.add(part(BOX(0.7, 0.5, 0.4), (i + row) % 2 ? "#5a3fa0" : "#f5dd86", -5.2 + i * 1.7, 1.4 + row * 0.9, -d / 2 + 0.45));
     }
   }
@@ -497,7 +505,7 @@ export function buildCity() {
     kind: "oso", name: "OPEN SOURCE OUTSIDE", wideSign: true, lx: 0, lz: -26, w: 16, d: 10, facing: "south",
     wall: "#6a5a8a", roof: "#3a2f5a", signColour: "#5a3fa0",
     keeper: { body: "#f5dd86", legs: "#3f3a6a", cap: "#b893f3" },
-    extras: ossInterior,
+    extras: ossInterior, backDoor: true,
   });
   // The bench, map table and rack inside are solid too, so you walk round them. Each is
   // [x, z, width, depth] from the shop's middle (the shop faces south, so nothing is turned). The
@@ -529,6 +537,7 @@ export function buildCity() {
   buildStreetLife();
   buildPark();
   buildCrew();
+  buildProps();
   const houses = buildHouses();
   return houses;
 }

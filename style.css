@@ -573,3 +573,6 @@ kbd {
   .map-box .hint:not(#save-note) { display: none; }
   .map-title { font-size: 16px; }
 }
+
+/* The work belt: the extra slots for tools. */
+.slot.belt { border-color: var(--yellow); }

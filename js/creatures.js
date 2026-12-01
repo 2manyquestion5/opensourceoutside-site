@@ -12,7 +12,7 @@
 
 import * as THREE from "../vendor/three.module.js";
 import { WATER_LEVEL, heightAt, standHeight, hash } from "./land.js";
-import { part, BOX, buildPerson, swing } from "./shapes.js";
+import { buildTractor, part, BOX, buildPerson, swing } from "./shapes.js";
 import { blocked, scene } from "./world.js";
 
 // How each kind rides: top speed on smooth ground / on grass, push, friction, how high you sit,
@@ -30,6 +30,8 @@ export const MOUNTS = {
   plane:   { name: "little plane", top: 12, grass: 12, push: 5, friction: 0.4, seat: 0.45, jump: 0, trick: null, fly: true, climb: 5, sink: 2.5 },
   // A blimp is slow and gentle: it steers like the plane but climbs and sinks like the balloon.
   blimp:   { name: "blimp", top: 6, grass: 6, push: 2.5, friction: 0.6, seat: 0.9, jump: 0, trick: null, fly: true, climb: 2.2, sink: 0.5 },
+  // A tractor: slow but strong. It harvests the trees and rocks you drive over (see osos.js).
+  tractor: { name: "tractor", top: 6.5, grass: 6.5, push: 4, friction: 2, seat: 1.15, jump: 0, trick: null },
   // A pigeon is quick to turn and speed up, climbs well, but isn't as fast as the plane.
   pigeon:  { name: "pigeon", top: 9, grass: 9, push: 7, friction: 0.8, seat: 0.52, jump: 0, trick: null, fly: true, climb: 4, sink: 1.5 },
 };
@@ -74,10 +76,14 @@ function buildAnimal(kind) {
 }
 
 // Make one creature and put it in the world. `parent` is the chunk's group for animals.
-export function spawnCreature(kind, x, z, parent, chunkKey) {
+export function spawnCreature(kind, x, z, parent, chunkKey, colour) {
   const c = { kind: kind, x: x, z: z, home: { x: x, z: z }, heading: hash(Math.floor(x), Math.floor(z)) * 6.28,
     target: null, wait: hash(Math.floor(z), Math.floor(x)) * 4, ridden: false, chunkKey: chunkKey || null };
-  if (kind === "person") {
+  if (kind === "tractor") {
+    c.body = { group: buildTractor(colour || "#f5dd86"), legs: [] };
+    c.group = c.body.group;
+    c.still = true;   // tractors stay where you leave them
+  } else if (kind === "person") {
     c.body = buildPerson(LOOKS[Math.floor(hash(Math.floor(x * 3), Math.floor(z * 3)) * LOOKS.length)]);
     c.group = c.body.group;
   } else {
@@ -107,6 +113,11 @@ export function animateCreature(c, time, amount, pace) {
 export function updateCreatures(dt, time) {
   creatures.forEach(function (c) {
     if (c.ridden) return;
+    if (c.still) {
+      c.group.position.set(c.x, standHeight(c.x, c.z), c.z);
+      c.group.rotation.y = c.heading;
+      return;
+    }
     if (c.wait > 0) {
       c.wait -= dt;
       animateCreature(c, time, 0);

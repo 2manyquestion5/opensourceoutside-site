@@ -12,7 +12,7 @@
   Other files call these through the `ui` object, e.g. ui.toast("Hi").
 */
 
-import { save, SKILLS, level, xpForLevel, BACKPACK_SLOTS, WAGON_SLOTS } from "./state.js";
+import { save, SKILLS, level, xpForLevel, BACKPACK_SLOTS, BELT_SLOTS, WAGON_SLOTS } from "./state.js";
 import { questBox, checkQuest } from "./quests.js";
 import { WATER_LEVEL, TOWN, heightAt, onRoad, surfaceAt } from "./land.js";
 import { ITEMS, UNLOCKS } from "./items.js";
@@ -79,18 +79,20 @@ function refresh() {
   if (tab === "craft") drawCraft($("craft-list"), $("craft-note"));
 
   const slots = $("slots");
-  if (slots.children.length !== BACKPACK_SLOTS) {
+  const total = BACKPACK_SLOTS + (save.hasBelt ? BELT_SLOTS : 0);   // the belt row shows once you have the belt
+  if (slots.children.length !== total) {
     slots.replaceChildren();
-    for (let i = 0; i < BACKPACK_SLOTS; i++) {
+    for (let i = 0; i < total; i++) {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "slot";
+      b.className = i >= BACKPACK_SLOTS ? "slot belt" : "slot";
       b.addEventListener("click", function () { if (save.inv[i]) useItem(save.inv[i]); });
       slots.appendChild(b);
     }
   }
   save.inv.forEach(function (thing, i) {
     const b = slots.children[i];
+    if (!b) return;
     b.textContent = thing ? ITEMS[thing].icon : "";
     b.title = thing ? ITEMS[thing].name + ": " + ITEMS[thing].about : "Empty";
     b.setAttribute("aria-label", b.title);

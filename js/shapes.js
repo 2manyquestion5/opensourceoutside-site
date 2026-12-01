@@ -51,7 +51,23 @@ export function buildPerson(look) {
     limb.position.y += limb.geometry.parameters.height / 2;
   });
   person.add(legL, legR, body, armL, armR, head, cap, brim);
-  return { group: person, legL: legL, legR: legR, armL: armL, armR: armR };
+  return { group: person, legL: legL, legR: legR, armL: armL, armR: armR, body: body };
+}
+
+// A tractor, nose towards +z: a body, a glass cab with a roof, big back wheels, small front wheels
+// and an exhaust. The origin is on the ground in the middle. (Used by the OSOS yard and creatures.)
+export function buildTractor(colour) {
+  const g = new THREE.Group();
+  g.add(part(BOX(1.3, 0.9, 2.2), colour, 0, 1.0, 0.5));
+  g.add(part(BOX(1.2, 0.7, 0.9), "#3a3440", 0, 1.1, 1.5));
+  g.add(part(BOX(1.2, 1.3, 1.1), "#cfe6f2", 0, 2.0, -0.4));
+  g.add(part(BOX(1.4, 0.12, 1.3), colour, 0, 2.7, -0.4));
+  g.add(part(BOX(0.1, 0.9, 0.1), "#2a2340", 0.45, 3.2, 1.4));
+  [-1, 1].forEach(function (s) {
+    g.add(part(new THREE.CylinderGeometry(0.85, 0.85, 0.45, 12).rotateZ(Math.PI / 2), "#2a2340", s * 0.95, 0.85, -0.4));
+    g.add(part(new THREE.CylinderGeometry(0.45, 0.45, 0.3, 10).rotateZ(Math.PI / 2), "#2a2340", s * 0.8, 0.45, 1.5));
+  });
+  return g;
 }
 
 // Swing legs and arms while walking. amount 0 = still, 1 = full stride. speed = steps per second-ish.
