@@ -331,8 +331,11 @@ export function updateYou(dt, time, camYaw) {
     you.vx = 0; you.vz = 0;
     ui.toast("Too deep to ride. F to get off and swim.");
   } else {
-    if (!blocked(nx, you.z, 0.35)) you.x = nx; else you.vx = 0;
-    if (!blocked(you.x, nz, 0.35)) you.z = nz; else you.vz = 0;
+    // Houses and shops are flat boxes to blocked(), with no height. So anything flying (and a bit
+    // above the ground) just passes over them, instead of hitting an invisible wall.
+    const overRoofs = flying && you.air > 1.5;
+    if (overRoofs || !blocked(nx, you.z, 0.35)) you.x = nx; else you.vx = 0;
+    if (overRoofs || !blocked(you.x, nz, 0.35)) you.z = nz; else you.vz = 0;
   }
   if (speed > 0.3 && !you.qpReturn) you.heading = Math.atan2(you.vx, you.vz);
 

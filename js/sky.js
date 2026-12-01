@@ -132,7 +132,7 @@ function buildPigeon() {
     return w;
   }
   g.userData.parts = { left: wing(-1), right: wing(1), head: head };
-  g.scale.setScalar(1.8);
+  g.scale.setScalar(1.1);   // was 1.8: smaller, about the size of a big dog
   return g;
 }
 
@@ -291,6 +291,7 @@ export function growSky(px, pz) {
       const i = ci + di, j = cj + dj, key = i + "," + j;
       if (grown.has(key)) continue;
       grown.add(key);
+      growRings(i, j);
       const site = airportAt(i, j);
       if (site) buildAirport(site, key);
       const spot = balloonSpot(i, j);
@@ -325,16 +326,33 @@ export function growSky(px, pz) {
   }
 }
 
+// One gold ring in the air, standing across the direction `a`.
+function addRing(x, y, z, a) {
+  const mesh = part(new THREE.TorusGeometry(3, 0.25, 8, 20), "#f5dd86", x, y, z);
+  mesh.rotation.y = -a;
+  scene.add(mesh);
+  rings.push({ mesh: mesh, x: x, y: y, z: z, passed: false });
+}
+
 // Eight rings in a circle round town, in the air. Each one stands across the path of the circle.
 function buildRings() {
   const n = 8, y = TOWN.height + 16;
   for (let k = 0; k < n; k++) {
     const a = k / n * Math.PI * 2;
-    const x = TOWN.x + Math.cos(a) * 40, z = TOWN.z + Math.sin(a) * 40;
-    const mesh = part(new THREE.TorusGeometry(3, 0.25, 8, 20), "#f5dd86", x, y, z);
-    mesh.rotation.y = -a;
-    scene.add(mesh);
-    rings.push({ mesh: mesh, x: x, y: y, z: z, passed: false });
+    addRing(TOWN.x + Math.cos(a) * 40, y, TOWN.z + Math.sin(a) * 40, a);
+  }
+}
+
+// Rings scattered over the map: about half the cells get one or two, at a random spot, height and
+// turn (the same every time, because it all comes from hash). Never over the town (it has its own).
+function growRings(i, j) {
+  const count = hash(i * 97 + 3, j * 89 + 5) < 0.5 ? 0 : (hash(i * 83 + 1, j * 79 + 9) < 0.5 ? 1 : 2);
+  for (let k = 0; k < count; k++) {
+    const x = OX + (i + hash(i * 101 + k, j * 103 + 7)) * CELL;
+    const z = OZ + (j + hash(i * 107 + 5, j * 109 + k)) * CELL;
+    if (Math.hypot(x - TOWN.x, z - TOWN.z) < 60) continue;
+    const y = Math.max(heightAt(x, z), WATER_LEVEL) + 8 + hash(i * 113 + k, j * 127 + 1) * 14;
+    addRing(x, y, z, hash(i * 131 + k, j * 137 + 3) * Math.PI * 2);
   }
 }
 
