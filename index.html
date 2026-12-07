@@ -25,12 +25,19 @@
     } catch (e) {}
   </script>
 
+  <!-- Which version this page is. "local" on your own computer; build-site.sh fills in the real
+       one, and points the style.css, game.js and update.js lines at that version's folder. -->
+  <meta name="site-version" content="local">
+
   <link rel="stylesheet" href="style.css">
 
   <!-- type="module": this script uses "import" to load three.js from the vendor/ folder.
        Modules only run when the page is served by a web server (GitHub Pages, or a local one
        for testing), not when the file is opened straight from disk. -->
   <script type="module" src="game.js"></script>
+
+  <!-- Separate from the game, so it can still offer a newer version if the game breaks. -->
+  <script type="module" src="js/update.js"></script>
 </head>
 <body>
 
@@ -162,6 +169,9 @@
       <p class="hint" id="save-note"></p>
     </div>
   </section>
+
+  <!-- Shows when a newer version of the site is online (js/update.js). -->
+  <button type="button" class="button button-main update-button" id="update-button" hidden>Update available: reload</button>
 
   <!-- Short messages ("Fixed!", "Grass isn't great for skating") pop up here. -->
   <p class="toast" id="toast" aria-live="polite"></p>

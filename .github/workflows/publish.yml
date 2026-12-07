@@ -1,0 +1,45 @@
+# publish.yml: puts the site online after every push to main.
+# GitHub starts a temporary computer, runs build-site.sh on it, and publishes the _site folder.
+# For this to work: Settings > Pages > Build and deployment > Source = "GitHub Actions".
+
+name: Publish the site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:        # also gives you a "Run workflow" button on GitHub
+
+# What this job may do: read the code, and publish to Pages. Nothing else.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Two pushes shortly after each other: publish them one by one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0    # with history, because the last versions stay online too
+
+      - name: Build the site
+        run: ./build-site.sh
+
+      - name: Hand the folder to Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Put it online
+        id: deploy
+        uses: actions/deploy-pages@v5

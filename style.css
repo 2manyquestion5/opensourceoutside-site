@@ -323,6 +323,17 @@ kbd {
 }
 
 
+/* ===== UPDATE BUTTON: top middle, above every screen ===== */
+
+.update-button {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+}
+
+
 /* ===== TOAST: a short message that pops up and fades ===== */
 
 .toast {
@@ -549,6 +560,7 @@ kbd {
   .quest-line { max-width: 140px; font-size: 10px; }
   .panel-toggle { display: inline-block; font-size: 18px; padding: 8px 12px; }
   .hud-buttons .button { padding: 8px 12px; }
+  .update-button { left: auto; right: 8px; top: 62px; transform: none; }   /* under the Menu button, beside the minimap */
 
   .side-panel { right: 8px; bottom: 8px; width: min(280px, calc(100vw - 16px)); max-height: 55vh; z-index: 5; }
   .side-panel.collapsed { display: none; }

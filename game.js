@@ -16,6 +16,7 @@
     build.js     building with logs: the build menu (C) and placing things.
     quests.js    the baker's quest.
     ui.js        everything on top: quest box, backpack, dialogs, skills, map.
+    update.js    the "Update available" button. Loaded by index.html, not from here.
 
   THREE.something is the three.js library. Built into the browser: document, window,
   localStorage, requestAnimationFrame, Math. Everything else is ours.
@@ -265,6 +266,6 @@ store();
 updateChunks(you.x, you.z);
 requestAnimationFrame(tick);
 
-// For testing in the browser console: window.oso.you, window.oso.save
-window.oso = { scene: scene, you: you, save: save, TOWN: TOWN, interact: interact, setMode: setMode, jump: jump, trees: trees,
+// For testing in the browser console: window.oso.you, window.oso.save. update.js uses window.oso.store.
+window.oso = { store: store, scene: scene, you: you, save: save, TOWN: TOWN, interact: interact, setMode: setMode, jump: jump, trees: trees,
   park: park, plant: plant, skatePark: skatePark, held: held, bikes: bikes, wagons: wagons, rocks: rocks, fires: fires, creatures: creatures, pressF: pressF, place: place };

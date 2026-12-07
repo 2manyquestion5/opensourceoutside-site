@@ -467,6 +467,17 @@ const SHOP_TALK = {
   "stall:second": ["Second-hand stall", "Boards, bikes parts, boots. Nothing here is broken, only between owners."],
 };
 
+/* ===== Naturebase =====
+   Fill in the address once the naturebase site is online, for example
+   "https://naturebase.opensourceoutside.org". While it's empty, the game shows no button. */
+const NATUREBASE_URL = "";
+
+// The "Open naturebase" button, as a list so it can be empty. It opens a new tab: the game stays open.
+function naturebaseActions() {
+  if (!NATUREBASE_URL) return [];
+  return [{ label: "Open naturebase", run: function () { window.open(NATUREBASE_URL, "_blank", "noopener"); } }];
+}
+
 /* ===== Open Source Outside: the shop and workshop (city.js builds it) =====
    Edit the words here. Each entry is [title, text]. The person at the counter has a menu; the
    bench, the map table and the server rack each have their own page. */
@@ -525,6 +536,7 @@ function ossDialog(id) {
     ui.showDialog(t[0], t[1], [
       ...ossQuestActions(),
       { label: "Fixing things", main: !ossQuestActions().length, run: function () { ossDialog("help"); } },
+      ...naturebaseActions(),
       { label: "About us", run: function () { ossDialog("about"); } },
       { label: "Open tools", run: function () { ossDialog("oso-tools"); } },
       { label: "Open data", run: function () { ossDialog("oso-data"); } },
@@ -533,7 +545,9 @@ function ossDialog(id) {
       bye,
     ]);
   } else {
-    ui.showDialog(t[0], t[1], [{ label: "Back", main: true, run: function () { ossDialog("oso"); } }, bye]);
+    // The map table is about open data, so naturebase can be opened from there too.
+    const extra = id === "oso-data" ? naturebaseActions() : [];
+    ui.showDialog(t[0], t[1], [...extra, { label: "Back", main: true, run: function () { ossDialog("oso"); } }, bye]);
   }
 }
 
