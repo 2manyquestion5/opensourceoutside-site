@@ -468,9 +468,9 @@ const SHOP_TALK = {
 };
 
 /* ===== Naturebase =====
-   Fill in the address once the naturebase site is online, for example
-   "https://naturebase.opensourceoutside.org". While it's empty, the game shows no button. */
-const NATUREBASE_URL = "";
+   The address of the naturebase site. The map table and the counter in the Open Source Outside
+   shop get an "Open naturebase" button that opens it. Empty it ("") and the game shows no button. */
+const NATUREBASE_URL = "https://naturebase.opensourceoutside.org";
 
 // The "Open naturebase" button, as a list so it can be empty. It opens a new tab: the game stays open.
 function naturebaseActions() {
