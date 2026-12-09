@@ -62,6 +62,12 @@ export const you = {
 
 export const held = new Set();   // keys held down right now
 
+// The touch joystick (js/touch.js moves it). x: -1 left to 1 right, y: -1 up (forward) to 1 down.
+// Both are 0 when nobody is touching it. Keys and the stick can both steer: the stick wins if it is pushed.
+export const stick = { x: 0, y: 0 };
+function stickPower() { return Math.min(1, Math.hypot(stick.x, stick.y)); }
+const STICK_DEAD = 0.15;   // a tiny push is just a shaky thumb
+
 export function buildYou() {
   you.person = buildPerson({ body: "#2f8a9a", legs: "#2b2440", cap: "#3f3560" });
   you.board = buildBoard();
@@ -216,6 +222,17 @@ function groundAt(x, z) {
 
 // Which way the keys (or a click target) want you to go, as a direction of length 0 or 1.
 function wantedDirection(camYaw) {
+  // The stick: its direction is relative to the camera, like W A S D. `power` (0 to 1) is how hard
+  // it is pushed, so a small push walks slowly and a full push goes at full speed.
+  if (stickPower() > STICK_DEAD) {
+    you.target = null;
+    you.goingTo = null;
+    const forward = -stick.y, right = stick.x;
+    const x = -Math.sin(camYaw) * forward + Math.cos(camYaw) * right;
+    const z = -Math.cos(camYaw) * forward - Math.sin(camYaw) * right;
+    const len = Math.hypot(x, z);
+    return { x: x / len, z: z / len, power: stickPower() };
+  }
   const forward = (held.has("w") || held.has("arrowup") ? 1 : 0) - (held.has("s") || held.has("arrowdown") ? 1 : 0);
   const right = (held.has("d") || held.has("arrowright") ? 1 : 0) - (held.has("a") || held.has("arrowleft") ? 1 : 0);
   if (forward || right) {
@@ -236,6 +253,10 @@ function wantedDirection(camYaw) {
     return { x: dx / dist, z: dz / dist };
   }
   return { x: 0, z: 0 };
+}
+
+function wantsToMove() {
+  return stickPower() > STICK_DEAD || ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].some(function (k) { return held.has(k); });
 }
 
 // Is this part fitted to your board? (Board parts: see items.js.)
@@ -275,6 +296,8 @@ function handling(smooth, depth) {
 // Returns what you arrived at (if a click target was reached), else null.
 export function updateYou(dt, time, camYaw) {
   let arrivedAt = null;
+  // Chopping, mining and fishing have no "stop" button: pushing a movement key or the stick stops them.
+  if (you.busy && wantsToMove()) you.busy = null;
   const dir = you.busy ? { x: 0, z: 0 } : wantedDirection(camYaw);
   if (dir.arrived && you.goingTo) { arrivedAt = you.goingTo; you.goingTo = null; }
   const pushing = dir.x !== 0 || dir.z !== 0;
@@ -287,7 +310,7 @@ export function updateYou(dt, time, camYaw) {
   if (you.swimming && you.mode === "board") { setMode("walk"); ui.toast("Board in your backpack. Swimming!"); }
 
   // --- Running: Shift, while walking, as long as there's energy ---
-  if (held.has("shift") && you.mode === "walk" && !you.swimming && pushing && you.energy > 0) {
+  if ((held.has("shift") || stickPower() > 0.92) && you.mode === "walk" && !you.swimming && pushing && you.energy > 0) {
     you.running = true;
     you.energy = Math.max(0, you.energy - dt * 12 / (1 + level("running") * 0.1));
   } else {
@@ -305,7 +328,8 @@ export function updateYou(dt, time, camYaw) {
     you.vz *= f;
   } else if (you.air === 0 || flying || you.chute) {   // a flyer (or a parachute) steers in the air too
     if (pushing) {
-      const tx = dir.x * h.top, tz = dir.z * h.top;
+      const power = dir.power || 1;   // keys and clicks: always full; the stick: how hard it is pushed
+      const tx = dir.x * h.top * power, tz = dir.z * h.top * power;
       const dx = tx - you.vx, dz = tz - you.vz;
       const gap = Math.hypot(dx, dz);
       const step = h.push * dt;

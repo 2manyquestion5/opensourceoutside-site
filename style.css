@@ -588,3 +588,88 @@ kbd {
 
 /* The work belt: the extra slots for tools. */
 .slot.belt { border-color: var(--yellow); }
+
+
+/* ===== TOUCH SCREENS (phones and tablets) =====
+   js/touch.js puts the class "touch" on <html> when the main pointer is a finger. Everything in this
+   block only applies then, so on a computer nothing here does anything. It comes last so it wins
+   over the earlier rules. */
+
+/* No accidental browser behaviour: no text selecting, no long-press menu, no pull to refresh,
+   no double-tap zoom. (Pinch zoom is switched off in index.html and in touch.js.) */
+html.touch, html.touch body {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The backpack button and the closed-by-default side panel work at every size on touch screens
+   (on a big tablet the panel would otherwise sit on top of the buttons). */
+.touch .panel-toggle { display: inline-block; font-size: 18px; padding: 8px 12px; }
+.touch .side-panel { right: 8px; bottom: 8px; width: min(300px, calc(100vw - 16px)); max-height: calc(100% - 72px); z-index: 5; }
+.touch .side-panel.collapsed { display: none; }
+.touch .prompt, .touch kbd { display: none; }   /* the F hint is the big button instead; no keyboard */
+
+/* Thumb sized: everything you tap is at least 44 px. */
+.touch .tab { min-height: 44px; }
+.touch .slot { min-width: 44px; min-height: 44px; }
+.touch .skills-list li { min-height: 44px; }
+
+/* The dialog: if it is long, the text scrolls and the buttons stay at the bottom, so buttons like
+   "Open naturebase" are never pushed off the screen. */
+.touch .dialog { max-height: 58vh; overflow-y: auto; bottom: max(8px, env(safe-area-inset-bottom)); }
+.touch .dialog-actions { position: sticky; bottom: 0; background: var(--panel); padding-top: 8px; }
+.touch .dialog-actions .button { flex: 1 1 auto; min-width: 96px; }
+
+/* The walk stick: only drawn while a thumb is on it. */
+.stick-ring {
+  position: fixed;
+  z-index: 3;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border: 3px solid var(--light-edge);
+  border-radius: 50%;
+  background: var(--veil);
+  pointer-events: none;
+}
+.stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* The buttons, bottom right. A column that wraps into a second column to the left if the screen
+   is too short for them all. */
+#touch-controls {
+  position: fixed;
+  z-index: 4;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  max-height: calc(100vh - 150px);
+  display: flex;
+  flex-flow: column wrap-reverse;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;           /* only the buttons themselves catch touches */
+}
+#touch-controls .button { pointer-events: auto; min-width: 88px; min-height: 56px; font-size: 15px; }
+#touch-controls .t-jump, #touch-controls .t-climb { min-width: 100px; min-height: 64px; }
+/* Out of the way while something else is open. */
+body:has(#dialog:not([hidden])) #touch-controls,
+body:has(.screen:not([hidden])) #touch-controls,
+body:has(#side-panel:not(.collapsed):not([hidden])) #touch-controls { display: none; }
+
+/* Held upright: the panel and the dialog use the full width, like a sheet from the bottom. */
+@media (orientation: portrait) {
+  .touch .side-panel { left: 8px; right: 8px; width: auto; max-height: 55%; }
+  .touch .dialog { width: calc(100% - 16px); max-height: 50vh; }
+}

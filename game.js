@@ -26,6 +26,8 @@ import * as THREE from "./vendor/three.module.js";
 import { WATER_LEVEL, TOWN, skatePark } from "./js/land.js";
 import { windowGlass } from "./js/shapes.js";
 import { save, store } from "./js/state.js";
+import { setViewRadius } from "./js/world.js";
+import { setupTouch } from "./js/touch.js";
 import { scene, clickables, groundMeshes, updateChunks, loadPlantedTrees, updatePlantedTrees, loadYourThings, CHUNK, trees, bikes, wagons, rocks, fires, updateFires, refillRocks } from "./js/world.js";
 import { buildCity, updateCity, crew, park, shops } from "./js/city.js";
 import { creatures, updateCreatures } from "./js/creatures.js";
@@ -40,14 +42,24 @@ import { buildYard, updateOsos, updateTractor, applyShirt } from "./js/osos.js";
 
 /* ===== Screen ===== */
 const canvas = document.getElementById("world");
-const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// A touch screen with a finger as the main pointer = a phone or tablet. Only these get the lighter
+// settings below; computers draw exactly as before.
+const isTouch = window.matchMedia("(pointer: coarse)").matches;
+
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !isTouch });   // smoothing edges is costly on a phone
+renderer.setPixelRatio(isTouch ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 function resize() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   camera.aspect = window.innerWidth / window.innerHeight;
+  // A phone held upright is much narrower than tall, so the same view angle shows a thin slice of
+  // the world. Widen the angle (up to 70 degrees) so you still see to the sides.
+  if (isTouch) {
+    const halfTan = Math.min(Math.tan(35 * Math.PI / 180), Math.max(Math.tan(25 * Math.PI / 180), 0.34 / camera.aspect));
+    camera.fov = 2 * Math.atan(halfTan) * 180 / Math.PI;
+  }
   camera.updateProjectionMatrix();
 }
 
@@ -58,11 +70,13 @@ let press = null;
 let started = false;
 
 canvas.addEventListener("pointerdown", function (event) {
+  if (event.pointerType === "touch") return;   // fingers are handled in js/touch.js
   press = { x: event.clientX, y: event.clientY, moved: 0 };
   canvas.setPointerCapture(event.pointerId);
 });
 
 canvas.addEventListener("pointermove", function (event) {
+  if (event.pointerType === "touch") return;   // fingers are handled in js/touch.js
   if (!press) return;
   const dx = event.clientX - press.x;
   const dy = event.clientY - press.y;
@@ -76,6 +90,7 @@ canvas.addEventListener("pointermove", function (event) {
 });
 
 canvas.addEventListener("pointerup", function (event) {
+  if (event.pointerType === "touch") return;   // fingers are handled in js/touch.js
   if (press && press.moved <= 6 && started) clickAt(event.clientX, event.clientY);
   press = null;
 });
@@ -164,7 +179,7 @@ document.getElementById("start-button").addEventListener("click", function () {
 const skyLight = new THREE.HemisphereLight("#ffffff", "#444444", 1);
 const sun = new THREE.DirectionalLight("#ffffff", 1);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 140 });
 scene.add(skyLight, sun, sun.target, trainsGroup);
 
@@ -185,10 +200,13 @@ function currentTheme() {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
+// 1 = normal. The quality steps below make it smaller on a slow phone, so the world fades out sooner.
+let fogScale = 1;
+
 function applyTime() {
   const t = currentTheme() === "light" ? TIMES.day : TIMES.night;
   scene.background = new THREE.Color(t.sky);
-  scene.fog = new THREE.Fog(t.sky, 50, 120);
+  scene.fog = new THREE.Fog(t.sky, 50 * fogScale, 120 * fogScale);
   skyLight.color.set(t.sky);
   skyLight.groundColor.set(t.ground);
   skyLight.intensity = t.hemi;
@@ -211,7 +229,39 @@ let lastChunk = "";
 let promptTimer = 0;
 let last = performance.now();
 
+/* ===== Keeping it smooth on a phone =====
+   Every 2 seconds: was the average frame slower than 25 ms (under 40 frames a second)? Then take one
+   step down. Steps only go down, never back up, so the picture doesn't flicker between settings.
+     1  draw at pixel ratio 1 (fewer pixels)
+     2  the sun's shadow map gets 4 times smaller, and fog hides the land sooner
+     3  fewer chunks around you
+     4  no shadows */
+let slowStep = 0;
+let frameTotal = 0, frameCount = 0;
+
+function slowerSettings() {
+  slowStep++;
+  if (slowStep === 1) { renderer.setPixelRatio(1); resize(); }
+  if (slowStep === 2) {
+    sun.shadow.mapSize.set(512, 512);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    fogScale = 0.7; applyTime();
+  }
+  if (slowStep === 3) { setViewRadius(2); updateChunks(you.x, you.z); }
+  if (slowStep === 4) sun.castShadow = false;
+}
+
+function checkSpeed(rawDt) {
+  if (!isTouch || !started || slowStep >= 4) return;
+  frameTotal += rawDt;
+  frameCount++;
+  if (frameTotal < 2) return;
+  if (frameTotal / frameCount > 0.025) slowerSettings();
+  frameTotal = 0; frameCount = 0;
+}
+
 function tick(now) {
+  if (!document.hidden) checkSpeed(Math.min((now - last) / 1000, 0.25));
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   const time = now / 1000;
@@ -253,6 +303,7 @@ function tick(now) {
 
 window.addEventListener("resize", resize);
 resize();
+setupTouch({ tap: clickAt, isStarted: function () { return started; }, toggleBoard: toggleBoard });
 buildCity();
 buildYard();
 applyShirt();

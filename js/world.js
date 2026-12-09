@@ -27,7 +27,7 @@ import { spawnCreature, removeChunkCreatures } from "./creatures.js";
 
 export const scene = new THREE.Scene();
 export const CHUNK = 32;
-const VIEW_RADIUS = 3;                 // chunks around you: a 7 × 7 area
+let VIEW_RADIUS = 3;                 // chunks around you: a 7 × 7 area
 const chunks = new Map();              // "cx,cz" → { group, ground, roads, items, trees }
 export const items = new Map();        // item id → { id, type, x, z, turn, group }
 export const trees = new Map();        // tree id → { id, x, z, pine, size, group, chunk }
@@ -403,6 +403,9 @@ function removeChunk(key) {
   }
   chunks.delete(key);
 }
+
+// A slow phone can draw fewer chunks around you (game.js calls this). 3 = the normal 7 × 7 area.
+export function setViewRadius(n) { VIEW_RADIUS = n; }
 
 // Make the chunks around (px, pz), remove far ones. Called when you enter a new chunk.
 export function updateChunks(px, pz) {

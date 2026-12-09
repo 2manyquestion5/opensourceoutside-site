@@ -266,18 +266,15 @@ function treeDialog(tree) {
     ui.showDialog("Tree", "Your backpack is full. Build a wagon (C) to carry " + WAGON_SLOTS + " more logs, or put some in one.", [bye]);
     return;
   }
-  ui.showDialog(name, "Cut it down for " + (rare ? "a " + ITEMS[kind.log].name.toLowerCase() : "a log") + "?", [
-    { label: "Chop", main: true, run: function () {
-      ui.hideDialog();
-      if (you.mode === "board") setMode("walk");   // riding is fine: chop from the saddle
-      // Fewer swings at higher Woodcutting levels.
-      you.busy = { kind: "chop", tree: tree, swings: Math.max(1, kind.swings - Math.floor(level("woodcutting") / 3)), timer: 0 };
-      you.vx = 0;
-      you.vz = 0;
-      you.heading = Math.atan2(tree.x - you.x, tree.z - you.z);
-    } },
-    bye,
-  ]);
+  // No question to answer: you walked up to it, so you start cutting. Moving (keys, the stick) or
+  // clicking somewhere else stops you (see updateYou in you.js and clickAt in game.js).
+  ui.hideDialog();
+  if (you.mode === "board") setMode("walk");   // riding is fine: chop from the saddle
+  // Fewer swings at higher Woodcutting levels.
+  you.busy = { kind: "chop", tree: tree, swings: Math.max(1, kind.swings - Math.floor(level("woodcutting") / 3)), timer: 0 };
+  you.vx = 0;
+  you.vz = 0;
+  you.heading = Math.atan2(tree.x - you.x, tree.z - you.z);
 }
 
 // Every frame: carry on with whatever you're busy with: chopping, mining or fishing.
@@ -321,16 +318,12 @@ function rockDialog(rock) {
   if (!has("pickaxe")) { ui.showDialog(name, "You'd need a pickaxe. The tool shop on the square has them.", [bye]); return; }
   if (level("mining") < k.level) { ui.showDialog(name, "You need Mining level " + k.level + " for this one.", [bye]); return; }
   if (!backpackHasRoom()) { ui.showDialog(name, "Your backpack is full.", [bye]); return; }
-  ui.showDialog(name, "Mine it for " + ITEMS[k.ore].name.toLowerCase() + "?", [
-    { label: "Mine", main: true, run: function () {
-      ui.hideDialog();
-      if (you.mode === "board") setMode("walk");
-      you.busy = { kind: "mine", rock: rock, swings: Math.max(1, k.swings - Math.floor(level("mining") / 5)), timer: 0 };
-      you.vx = 0; you.vz = 0;
-      you.heading = Math.atan2(rock.x - you.x, rock.z - you.z);
-    } },
-    bye,
-  ]);
+  // Same as trees: arriving at the rock starts the mining, no question.
+  ui.hideDialog();
+  if (you.mode === "board") setMode("walk");
+  you.busy = { kind: "mine", rock: rock, swings: Math.max(1, k.swings - Math.floor(level("mining") / 5)), timer: 0 };
+  you.vx = 0; you.vz = 0;
+  you.heading = Math.atan2(rock.x - you.x, rock.z - you.z);
 }
 
 function mining(b, dt, time) {
