@@ -196,5 +196,5 @@ export function setupTouch(opts) {
 
   // The start screen's help text is about keys; here it should describe fingers.
   const help = document.querySelector("#start .start-box .hint");
-  if (help) help.textContent = "Left thumb: walk (push to the edge to run). Drag anywhere else to turn the camera, pinch to zoom. Tap people and things to talk to them or use them, and tap a tree or rock to start chopping or mining. Buttons at the bottom right: jump (tricks), get on and off, your board, and climb or dive in the air.";
+  if (help) help.textContent = "Left thumb: walk (push to the edge to run). Drag anywhere else to turn the camera, pinch to zoom. Tap people and things to talk to them or use them, and tap a tree or rock to start chopping or mining. Buttons at the bottom right: jump (tricks), get on and off, your board, and climb or dive in the air. In the air on a board or bike, hold the stick left or right to spin.";
 }

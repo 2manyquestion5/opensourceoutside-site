@@ -36,6 +36,8 @@ import { save, store, has, level, gainXp, trickleXp } from "./state.js";
 import { ui } from "./ui.js";
 
 const GRAVITY = 18;
+const SPIN_SPEED = 8;      // radians a second while you hold left or right in the air: a 360 takes about 0.8 s
+const SPIN_SLACK = 0.9;    // how far off a half turn you can land and still count it (about 50 degrees)
 
 export const you = {
   person: null, board: null,
@@ -52,6 +54,8 @@ export const you = {
   chute: false,         // floating down under a parachute (after bailing out of a flyer)
   roll: null,           // a plane's barrel roll: 0 to 1 while it's going, null when not
   trick: null,
+  spin: 0,              // how far you've turned round in the air, in radians (3.14 = a 180, 6.28 = a 360)
+  spinShown: 0,         // the spin already put on the body this frame (see placeBody)
   grind: null,          // the obstacle you're grinding, or null
   lastGround: 0, lastOn: null,
   qpReturn: null,       // after a quarter pipe: the speed you'll land with, going back out
@@ -111,6 +115,7 @@ export function mount(kind, thing) {
   you.x = thing.x;
   you.z = thing.z;
   you.vx = 0; you.vz = 0;
+  you.spin = 0;
   you.chute = false;
   you.person.canopy.visible = false;
   ui.toast(kind === "person" ? "Piggyback! F to hop off." : "On the " + MOUNTS[kind].name + ". F to get off.");
@@ -151,6 +156,7 @@ export function dismount(bail) {
   you.mount = null;
   you.mode = "walk";
   you.roll = null;
+  you.spin = 0;
   if (bail) {
     // Keep your height and speed, and float down under the parachute.
     you.chute = true;
@@ -205,6 +211,7 @@ export function jump() {
 }
 
 function startAir() {
+  you.spin = 0;   // every take-off starts facing the way you're going
   you.airTime = 0;
   you.airDuration = Math.max(0.3, 2 * you.vy / GRAVITY);   // how long until you're down again
 }
@@ -393,6 +400,17 @@ export function updateYou(dt, time, camYaw) {
     }
   }
 
+  // --- Spinning: hold left or right (A / D, the arrow keys, or the stick) in the air, on a board, bike or animal ---
+  // Nothing else steers you in the air, so left and right are free for this. On the ground the spin eases back to 0.
+  const inTheAir = (you.air > 0 || you.vy > 0) && !you.grind && !flying && !you.chute && you.mode !== "walk";
+  if (inTheAir) {
+    const left = held.has("a") || held.has("arrowleft") || stick.x < -0.35;
+    const right = held.has("d") || held.has("arrowright") || stick.x > 0.35;
+    you.spin += ((left ? 1 : 0) - (right ? 1 : 0)) * SPIN_SPEED * dt;   // left = turn to your left
+  } else {
+    you.spin -= you.spin * Math.min(1, 14 * dt);
+  }
+
   // --- In the air: gravity, landing, catching a rail; or locked onto a grind ---
   if (you.grind) {
     const g = you.grind.grind;
@@ -476,11 +494,19 @@ function land() {
     you.heading = Math.atan2(you.vx, you.vz);
     you.qpReturn = null;
   }
-  if (you.trick) {
-    ui.toast(you.trick.charAt(0).toUpperCase() + you.trick.slice(1) + " landed!");
+  // Half turns: 1 = a 180, 2 = a 360. Land within about 50 degrees of a half turn and it counts.
+  const half = Math.round(Math.abs(you.spin) / Math.PI);
+  const clean = Math.abs(Math.abs(you.spin) - half * Math.PI) < SPIN_SLACK;
+  const turned = half > 0 && clean;
+  if (half > 0 && !clean) ui.toast("Sketchy landing!");
+  // What's left over turns back by itself on the ground (see the spin part of updateYou).
+  you.spin = Math.atan2(Math.sin(you.spin), Math.cos(you.spin));
+  const name = turned ? (half * 180) + (you.trick ? " " + you.trick : "") : you.trick;
+  if (name) {
+    ui.toast(name.charAt(0).toUpperCase() + name.slice(1) + " landed!");
     const big = you.trick === "360 flip" || you.trick === "frontside air";
     const skill = you.mode === "board" ? "skating" : (you.mode === "ride" ? (you.mount.kind === "bike" ? "biking" : "animals") : null);
-    if (skill) gainXp(skill, you.trick === "bunny hop" ? 5 : big ? 30 : 15);
+    if (skill) gainXp(skill, (you.trick === "bunny hop" ? 5 : big ? 30 : 15) + (turned ? half * 10 : 0));
   }
   you.trick = null;
 }
@@ -522,14 +548,17 @@ function placeBody(groundY, dt, time, speed) {
     // What you ride goes where you are; you sit on top of it.
     const thing = m.thing.group;
     thing.position.set(you.x, groundY + you.air, you.z);
-    thing.rotation.set(0, you.heading, 0);
+    thing.rotation.set(0, you.heading + you.spin, 0);   // it spins with you
     y += m.stats.seat;
   }
   g.position.set(you.x, y, you.z);
+  g.rotation.y -= you.spinShown;   // take last frame's spin off, so the smoothing below only sees the heading
   let turn = you.heading - g.rotation.y;
   turn = Math.atan2(Math.sin(turn), Math.cos(turn));   // the short way round
   g.rotation.y += turn * Math.min(1, dt * 10);
   if (m) g.rotation.y = you.heading;
+  g.rotation.y += you.spin;
+  you.spinShown = you.spin;
   animate(time, speed, turn);
 }
 
