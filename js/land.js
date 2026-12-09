@@ -350,18 +350,27 @@ export function heightAt(x, z) {
 
 export function onRoad(x, z) { return roadQuery(x, z).dist < ROAD_HALF_WIDTH; }
 
-// Where your feet go: on the road surface if you're on a road (also on bridges), else the ground.
+// On a railway: the track is solid, so you can walk, skate and ride along it and across its bridges.
+export function onRail(x, z) { return railQuery(x, z).dist < RAIL_HALF_WIDTH; }
+
+// Where your feet go: on the road surface if you're on a road (also on bridges), on the track if
+// you're on a railway (also on its bridges), else the ground. Where a road and a railway cross, the higher one.
 export function standHeight(x, z) {
   const road = roadQuery(x, z);
-  return road.dist < ROAD_HALF_WIDTH ? road.h + 0.08 : heightAt(x, z);
+  const rail = railQuery(x, z);
+  const onR = road.dist < ROAD_HALF_WIDTH, onT = rail.dist < RAIL_HALF_WIDTH;
+  if (onR && onT) return Math.max(road.h + 0.08, rail.h + 0.05);
+  if (onR) return road.h + 0.08;
+  if (onT) return rail.h + 0.05;
+  return heightAt(x, z);
 }
 
 
 
-// What you're standing on: "water", "road", "paving" (the square, skate parks) or "grass".
+// What you're standing on: "water", "road" (roads and railway tracks), "paving" (the square, skate parks) or "grass".
 // One place for this question, so speed, building and the minimap all agree.
 export function surfaceAt(x, z) {
-  if (roadQuery(x, z).dist < ROAD_HALF_WIDTH) return "road";
+  if (roadQuery(x, z).dist < ROAD_HALF_WIDTH || railQuery(x, z).dist < RAIL_HALF_WIDTH) return "road";
   if (Math.abs(x - TOWN.x) < SQUARE_HALF && Math.abs(z - TOWN.z) < SQUARE_HALF) return "paving";
   const park = parkNear(x, z);
   if (park && Math.abs(x - park.x) < 9 && Math.abs(z - park.z) < 9) return "paving";

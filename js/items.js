@@ -28,7 +28,7 @@ export const ITEMS = {
   oak_deck:    { name: "Oak deck",         icon: "🛠️", about: "Board part: jump higher. Click to fit it." },
   bearings:    { name: "Copper bearings",  icon: "⚙️", about: "Board part: more top speed. Click to fit it." },
   trucks:      { name: "Iron trucks",      icon: "🔩", about: "Board part: turn sharper, grind longer. Click to fit it." },
-  soft_wheels: { name: "Big soft wheels",  icon: "🛞", about: "Board part: grass is as fast as road. Click to fit it." },
+  soft_wheels: { name: "Big soft wheels",  icon: "🛞", about: "Board part: just for looks now, grass is no longer slow. Click to fit it." },
 };
 
 // Trees: what log they give, the Woodcutting level needed, swings, XP, and how they look.

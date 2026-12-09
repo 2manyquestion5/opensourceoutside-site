@@ -27,7 +27,7 @@
 */
 
 import * as THREE from "../vendor/three.module.js";
-import { WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, SQUARE_HALF, roadQuery, heightAt, standHeight, surfaceAt } from "./land.js";
+import { WATER_LEVEL, ROAD_HALF_WIDTH, TOWN, SQUARE_HALF, roadQuery, onRail, heightAt, standHeight, surfaceAt } from "./land.js";
 import { buildPerson, buildBoard, swing } from "./shapes.js";
 import { scene, blocked, layBikeDown } from "./world.js";
 import { obstacleSurface, obstaclesNear, atQuarterTop } from "./obstacles.js";
@@ -263,23 +263,23 @@ function wantsToMove() {
 function part(name) { return save.boardParts.includes(name); }
 
 // The three numbers for how you're moving right now (see the top of this file).
-function handling(smooth, depth) {
+function handling(depth) {
   let top, push, friction;
   if (you.mode === "board") {
-    // Soft wheels make grass as good as road. Bearings add speed, trucks make you turn sharper.
-    const rolls = smooth || part("soft_wheels");
-    top = rolls ? 9 + level("skating") * 0.25 + (part("bearings") ? 3 : 0) : 3.5;
+    // The ground never slows you down: grass, mountains, roads and skate parks are all the same.
+    // Bearings add speed, trucks make you turn sharper.
+    top = 9 + level("skating") * 0.25 + (part("bearings") ? 3 : 0);
     push = 7 + (part("trucks") ? 3 : 0);
-    friction = rolls ? 0.7 : 3;
+    friction = 0.7;
   } else if (you.mode === "ride") {
     const s = you.mount.stats;
     const bike = you.mount.kind === "bike";
     // Levels help: biking on a bike, animals on animals and people, flying in the air.
     const skillBonus = bike ? level("biking") * 0.3 : s.fly ? level("flying") * 0.15 : level("animals") * 0.1;
-    top = (smooth ? s.top : s.grass) + skillBonus;
+    top = s.top + skillBonus;   // (s.grass in creatures.js is no longer used)
     if (you.wagon) top *= 0.8;
     push = s.push;
-    friction = bike && !smooth ? 2.5 : s.friction;
+    friction = s.friction;
   } else {
     top = you.running ? 8 : 4.5;
     push = 30;
@@ -304,7 +304,7 @@ export function updateYou(dt, time, camYaw) {
   const flying = isFlying();
 
   // --- Water ---
-  const onRoadHere = roadQuery(you.x, you.z).dist < ROAD_HALF_WIDTH;
+  const onRoadHere = roadQuery(you.x, you.z).dist < ROAD_HALF_WIDTH || onRail(you.x, you.z);   // roads and railway tracks (and their bridges) are solid
   const depth = onRoadHere ? 0 : WATER_LEVEL - heightAt(you.x, you.z);
   you.swimming = depth > 0.9 && you.mode !== "ride";
   if (you.swimming && you.mode === "board") { setMode("walk"); ui.toast("Board in your backpack. Swimming!"); }
@@ -319,9 +319,7 @@ export function updateYou(dt, time, camYaw) {
   }
 
   // --- Speed: push towards where you want to go, or roll on and slow down ---
-  const here = surfaceAt(you.x, you.z);
-  const smooth = here === "road" || here === "paving" || you.lastOn !== null;
-  const h = handling(smooth, depth);
+  const h = handling(depth);
   if (you.grind) {
     const f = Math.max(0, 1 - (part("trucks") ? 0.1 : 0.3) * dt);   // iron trucks grind longer
     you.vx *= f;
@@ -341,16 +339,12 @@ export function updateYou(dt, time, camYaw) {
       you.vz *= f;
     }
   }
-  if (you.mode === "board" && !smooth && !part("soft_wheels") && pushing && !you.warnedGrass && you.air === 0) {
-    ui.toast("Grass is slow on a board. Roads, squares and skate parks are smooth.");
-    you.warnedGrass = true;
-  }
 
   // --- Move, but not through walls (or into deep water while riding) ---
   const speed = Math.hypot(you.vx, you.vz);
   const nx = you.x + you.vx * dt;
   const nz = you.z + you.vz * dt;
-  const deep = you.mode === "ride" && !you.mount.stats.fly && WATER_LEVEL - heightAt(nx, nz) > 0.6 && roadQuery(nx, nz).dist >= ROAD_HALF_WIDTH;
+  const deep = you.mode === "ride" && !you.mount.stats.fly && WATER_LEVEL - heightAt(nx, nz) > 0.6 && roadQuery(nx, nz).dist >= ROAD_HALF_WIDTH && !onRail(nx, nz);
   if (deep) {
     you.vx = 0; you.vz = 0;
     ui.toast("Too deep to ride. F to get off and swim.");
@@ -365,7 +359,7 @@ export function updateYou(dt, time, camYaw) {
 
   // --- XP that trickles in from moving ---
   const dist = speed * dt;
-  if (you.mode === "board" && smooth && you.air === 0) trickleXp("skating", dist * 0.3);
+  if (you.mode === "board" && you.air === 0) trickleXp("skating", dist * 0.3);
   if (you.mode === "ride" && you.mount.kind === "bike" && you.air === 0) trickleXp("biking", dist * 0.25);
   if (you.mode === "ride" && !you.mount.stats.fly && you.mount.kind !== "bike" && you.air === 0) trickleXp("animals", dist * 0.3);
   if (you.running) trickleXp("running", dist * 0.5);
