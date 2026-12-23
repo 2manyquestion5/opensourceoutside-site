@@ -471,6 +471,16 @@ function naturebaseActions() {
   return [{ label: "Open naturebase", run: function () { window.open(NATUREBASE_URL, "_blank", "noopener"); } }];
 }
 
+/* ===== Skatemap =====
+   The address of the skatemap site: the "Open skatemap" button sits next to "Open naturebase",
+   at the counter and at the map table. Empty it ("") and the game shows no button. */
+const SKATEMAP_URL = "https://map.opensourceoutside.org";
+
+function skatemapActions() {
+  if (!SKATEMAP_URL) return [];
+  return [{ label: "Open skatemap", run: function () { window.open(SKATEMAP_URL, "_blank", "noopener"); } }];
+}
+
 /* ===== Open Source Outside: the shop and workshop (city.js builds it) =====
    Edit the words here. Each entry is [title, text]. The person at the counter has a menu; the
    bench, the map table and the server rack each have their own page. */
@@ -530,6 +540,7 @@ function ossDialog(id) {
       ...ossQuestActions(),
       { label: "Fixing things", main: !ossQuestActions().length, run: function () { ossDialog("help"); } },
       ...naturebaseActions(),
+      ...skatemapActions(),
       { label: "About us", run: function () { ossDialog("about"); } },
       { label: "Open tools", run: function () { ossDialog("oso-tools"); } },
       { label: "Open data", run: function () { ossDialog("oso-data"); } },
@@ -538,8 +549,8 @@ function ossDialog(id) {
       bye,
     ]);
   } else {
-    // The map table is about open data, so naturebase can be opened from there too.
-    const extra = id === "oso-data" ? naturebaseActions() : [];
+    // The map table is about open data, so naturebase and skatemap can be opened from there too.
+    const extra = id === "oso-data" ? [...naturebaseActions(), ...skatemapActions()] : [];
     ui.showDialog(t[0], t[1], [...extra, { label: "Back", main: true, run: function () { ossDialog("oso"); } }, bye]);
   }
 }
